@@ -14,6 +14,7 @@
 
 import rv003usb_webflasher from './flasher/rv003usb_webflasher.js';
 import { findBoard } from './boards.js';
+import { getEnvProblem } from './env-check.js';
 
 // rv003usb_webflasher の step。0〜3 は準備、4 は書き込み、5 は今の中身との照合、6 は起動
 const STEP_LABEL = ['準備中', '準備中', '準備中', '準備中', '書き込み中', '確かめています', '起動しています'];
@@ -87,8 +88,9 @@ export function createWriteControl(program, unavailableMessage) {
   else if (!board) reason = '対象ボードがこのサイトに登録されていないため、書き込めません。';
   else if (!(program.bytes instanceof Uint8Array) || program.bytes.length === 0 || program.bytes.length > board.flashSize) {
     reason = 'プログラムの大きさが対象ボードに合わないため、書き込めません。';
-  } else if (!('hid' in navigator)) {
-    reason = 'このブラウザは WebHID に対応していません。パソコンの Chrome か Edge で開いてください。';
+  } else {
+    const env = getEnvProblem();
+    if (env) reason = env.reason + '（ページの上の注意書きをご覧ください）';
   }
 
   const control = {

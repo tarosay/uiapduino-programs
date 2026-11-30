@@ -9,6 +9,7 @@
 <body>
   <main>
     <h1>UIAPduino プログラム集</h1>
+    <div id="env-slot"></div>
     <p>プログラムを選んで、ブラウザからUIAPduinoに直接書き込めます。Arduino IDE のインストールやコンパイルは要りません。</p>
 
     <section>
@@ -30,6 +31,10 @@
     import { findBoard } from './lib/boards.js';
     import { sha256Hex } from './lib/bundle-crypto.js';
     import { createProgramCard, createHowTo } from './lib/program-card.js';
+    import { showEnvWarning } from './lib/env-check.js';
+
+    // 見出しの下に出す
+    showEnvWarning(document.getElementById('env-slot'));
 
     const box = document.getElementById('programs');
     const listStatus = document.getElementById('list-status');

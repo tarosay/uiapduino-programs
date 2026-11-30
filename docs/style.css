@@ -42,6 +42,16 @@ button:disabled { background: #dae5df; color: #44564e; cursor: default; }
 .ok { color: #146754; font-weight: bold; }
 .warn { color: #8a5a00; }
 .err { color: #b3261e; }
+.env-warn {
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.2rem;
+  border: 2px solid #c98a00;
+  border-radius: .5rem;
+  background: #fff6dc;
+  color: #4d3600;
+}
+.env-warn strong { font-size: 1.05rem; }
+.env-warn p { margin: .4rem 0 0; }
 .howto { margin-top: 1rem; }
 .howto summary { cursor: pointer; font-weight: bold; }
 .howto ol { padding-left: 1.4rem; }
