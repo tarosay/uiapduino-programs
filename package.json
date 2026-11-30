@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "UIAPduino プログラム集（サイトは docs/、管理用の道具は tools/）"
+}

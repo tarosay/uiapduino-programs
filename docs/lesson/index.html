@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>授業用プログラム｜UIAPduino プログラム集</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main>
+    <h1>授業用プログラム</h1>
+
+    <section id="gate">
+      <h2>パスワードを入力</h2>
+      <!-- 入力欄に name を付けない。スクリプトが動かずにフォームが送られても、パスワードが URL に載らないようにするため -->
+      <form id="unlock" action="#" autocomplete="off">
+        <label for="password">先生から案内されたパスワード</label>
+        <input id="password" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="open" type="submit">開く</button>
+      </form>
+      <p id="message" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="bundle" hidden>
+      <h2 id="bundle-title">プログラム</h2>
+      <div id="programs"></div>
+    </section>
+
+    <p><a href="../">UIAPduino プログラム集のトップへ</a></p>
+  </main>
+
+  <script type="module">
+    import { ID_PATTERN, BundleError, decryptBundle } from '../lib/bundle-crypto.js';
+    import { createProgramCard, createHowTo } from '../lib/program-card.js';
+
+    const $ = id => document.getElementById(id);
+    const id = new URLSearchParams(location.search).get('id') || '';
+    const validId = ID_PATTERN.test(id);
+    let opened = false;
+
+    function say(text, kind) {
+      $('message').textContent = text;
+      $('message').className = 'status' + (kind ? ' ' + kind : '');
+    }
+
+    const URL_PROBLEM = 'このURLの授業用プログラムは見つかりません。受け取ったURLをもう一度確かめてください。';
+
+    // 暗号化したデータは先に読んでおく（中身はパスワードが無いと読めない）
+    const filePromise = !validId ? Promise.resolve(null) :
+      fetch('data/' + id + '.json', { cache: 'no-cache' })
+        .then(res => res.ok ? res.json() : null)
+        .catch(() => null);
+
+    filePromise.then(file => { if (!file && !opened) say(URL_PROBLEM, 'err'); });
+
+    $('unlock').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (opened) return;
+      const input = $('password');
+      const password = input.value;
+      input.value = '';
+      if (!password) return;
+
+      $('open').disabled = true;
+      input.disabled = true;
+      say('確かめています…');
+      try {
+        const file = await filePromise;
+        if (!file) { say(URL_PROBLEM, 'err'); return; }
+        let bundle;
+        try {
+          bundle = await decryptBundle(file, password, id);
+        } catch (e) {
+          if (e instanceof BundleError && e.code === 'decrypt') {
+            // AES-GCM では「パスワード違い」と「データの書き換え」を区別できない
+            say('パスワードが違います。もう一度入力してください。正しいパスワードでも開けないときは、先生に知らせてください。', 'err');
+          } else if (e instanceof BundleError && e.code === 'format') {
+            say(URL_PROBLEM, 'err');
+          } else {
+            say('データが壊れているため開けません。先生に知らせてください。', 'err');
+          }
+          return;
+        }
+        opened = true;
+        show(bundle);
+      } finally {
+        if (!opened) {
+          $('open').disabled = false;
+          input.disabled = false;
+          input.focus();
+        }
+      }
+    });
+
+    function show(bundle) {
+      $('gate').hidden = true;
+      if (bundle.title) $('bundle-title').textContent = bundle.title;
+      const box = $('programs');
+      for (const p of bundle.programs) {
+        box.append(createProgramCard(p, { name: p.name, board: p.board, bytes: p.bytes }));
+      }
+      box.append(createHowTo());
+      $('bundle').hidden = false;
+    }
+  </script>
+</body>
+</html>

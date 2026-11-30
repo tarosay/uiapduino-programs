@@ -2,23 +2,62 @@
 
 使いたいプログラムを選んで、ブラウザから UIAPduino に直接書き込むためのプログラム集です。
 
+🌐 **サイト URL**: https://tarosay.github.io/uiapduino-programs/
+
 あらかじめコンパイルした `.bin` ファイルを WebHID で書き込むため、利用者は Arduino IDE のインストールや `.ino` ファイルのコンパイルをせずに利用できます。
 
-## 予定している使い方
+## 使い方
 
-1. WebHID 対応ブラウザで、プログラム一覧または配布された専用 URL を開きます。パスワード付きの場合は、案内されたパスワードを入力します。
-2. UIAPduino をデータ通信対応の USB ケーブルでパソコンに接続します。
-3. 使いたいプログラムの「UIAPduino に書き込む」ボタンを押します。機器の選択画面が表示されたら、接続した UIAPduino を選びます。
+1. パソコンの Chrome か Edge で、プログラム一覧または配布された専用 URL を開きます。パスワード付きの場合は、案内されたパスワードを入力します。
+2. UIAPduino のボタンを押したまま、データ通信対応の USB ケーブルでパソコンに接続し、すぐにボタンを離します（書き込みモード）。
+3. 使いたいプログラムの「UIAPduino に書き込む」ボタンを押します。機器の選択画面が表示されたら「32V003」を選びます。
+4. 「書き込みが完了しました」と表示されたら終わりです。UIAPduino がプログラムで動き始めます。
+
+書き込みはボタンを押したときだけ始まり、同時に 1 本しか動きません。
+機器の選択をキャンセルしたとき・書き込みに失敗したとき・完了したときは、それぞれ別の表示になります。
 
 ## プログラムの配布方法
 
 - **一般公開** — 公開一覧からプログラムを選んで書き込めます。
-- **パスワード付き** — 専用 URL とパスワードを受け取った人が利用できます。プログラム名・説明・`.bin` をまとめて暗号化し、利用者のブラウザで復号する予定です。公開リポジトリに置くのは暗号化済みのデータだけです。
+- **パスワード付き** — 専用 URL とパスワードを受け取った人が利用できます。プログラム名・説明・利用条件・対象ボード・`.bin` をまとめて管理者の PC で暗号化し（PBKDF2-HMAC-SHA-256 と AES-256-GCM）、利用者のブラウザで復号します。公開リポジトリに置くのは暗号化済みのデータだけです。1 つの専用 URL で複数のプログラムを配れます。
 
-授業で使う場合は、複数のプログラムを授業ごとにまとめて配布することも想定しています。掲載時には、提供者と配布範囲・利用条件を確認します。
+授業で使う場合は、複数のプログラムを授業ごとにまとめて配布することもできます。掲載時には、提供者と配布範囲・利用条件を確認します。
+
+プログラムの追加・限定教材の登録の手順は [ADMIN.md](./ADMIN.md) にあります。
+
+## ファイルの構成
+
+```
+docs/                         ← GitHub Pages で公開する部分（main ブランチの /docs）
+  index.html                  ← トップ（公開プログラムの一覧）
+  lesson/index.html           ← 限定教材のページ（専用 URL: lesson/?id=<ID>）
+  lesson/data/<ID>.json       ← 暗号化した限定教材（tools/encrypt-bundle.mjs が作る）
+  programs/index.json         ← 公開プログラムの一覧（tools/add-public-program.mjs が更新する）
+  programs/<id>.bin           ← 公開プログラム
+  style.css
+  lib/
+    boards.js                 ← 対象ボードの一覧（書き込みモードの USB の番号など）
+    bundle-crypto.js          ← 限定教材の暗号化・復号（ブラウザとツールで共通）
+    writer.js                 ← 書き込みボタン（キャンセル・失敗・完了の区別、二重実行の防止）
+    program-card.js           ← プログラム 1 本分の表示
+    flasher/
+      rv003usb_webflasher.js  ← rv003usb ブートローダへの書き込み（第三者のコード。MIT）
+tools/
+  add-public-program.mjs      ← 公開プログラムを一覧に追加する
+  encrypt-bundle.mjs          ← 限定教材を暗号化する
+ADMIN.md                      ← 管理者向けの手順
+```
+
+書き込み処理 `docs/lib/flasher/rv003usb_webflasher.js` は、
+[tarosay/uiap-hid-web](https://github.com/tarosay/uiap-hid-web) の `docs/lib/flasher/rv003usb_webflasher.js` を
+そのまま複製したものです（[tarosay/scratch3-uiapduino](https://github.com/tarosay/scratch3-uiapduino) の同梱と同じ内容）。
+元は [rv003usb-webflasher](https://yuukiumeta-uiap.github.io/rv003usb-webflasher/) で、出どころと変更点はファイルの先頭に書いてあります。
+機器の探し方とキャンセルの見分け方は、uiap-hid-web の HID Graph と同じにしています。
 
 ## ライセンス
 
 本サイトの表示・書き込み機能のために本プロジェクトで作成したコードには、[MIT License](./LICENSE) を適用します。
 
 配布する UIAPduino 用プログラム（`.bin` およびその暗号化ファイル）は、サイト本体の MIT License の対象外です。一般公開・パスワード付きのいずれについても、書き込みや再配布などの利用条件は各プログラムの説明欄に記載します。第三者のコードや素材には、それぞれのライセンスが適用されます。
+
+`docs/lib/flasher/rv003usb_webflasher.js` は第三者のコードで、ファイルの先頭に書かれた MIT License（著作権者: Wong Cho Ching、CNLohr ほか）が適用されます。

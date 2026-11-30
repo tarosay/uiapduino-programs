@@ -3,121 +3,89 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>UIAPduino プログラム集｜画面見本</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: #f3f7f5;
-      color: #193a32;
-      font: 16px/1.7 system-ui, sans-serif;
-    }
-    nav {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 1rem;
-      padding: .7rem 5%;
-      background: #193a32;
-      color: white;
-    }
-    nav a { color: white; text-underline-offset: .25em; }
-    main { max-width: 48rem; margin: auto; padding: 2.5rem 1.2rem; }
-    h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.3; }
-    section {
-      margin: 1.5rem 0;
-      padding: 1.5rem;
-      border-top: 4px solid #267763;
-      border-radius: .5rem;
-      background: white;
-    }
-    h2 { margin: 0 0 .6rem; font-size: 1.3rem; }
-    p { margin: .6rem 0; }
-    label { display: block; margin-bottom: .3rem; }
-    input, button {
-      max-width: 100%;
-      padding: .55rem .85rem;
-      font: inherit;
-      border: 1px solid #68877c;
-      border-radius: .4rem;
-    }
-    button { background: #146754; color: white; cursor: pointer; }
-    button:disabled { background: #dae5df; color: #44564e; cursor: default; }
-    [hidden] { display: none; }
-  </style>
+  <title>UIAPduino プログラム集</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- 2つの入口を見比べるための、見本専用のナビゲーション -->
-  <nav aria-label="画面見本の切り替え">
-    <strong>画面見本</strong>
-    <a href="#top">公開トップ</a>
-    <a href="#lesson">授業専用URLを開く</a>
-  </nav>
-
   <main>
-    <div id="top">
-      <h1>UIAPduino プログラム集</h1>
-      <p>プログラムを選んで、ブラウザからUIAPduinoに直接書き込めます。</p>
+    <h1>UIAPduino プログラム集</h1>
+    <p>プログラムを選んで、ブラウザからUIAPduinoに直接書き込めます。Arduino IDE のインストールやコンパイルは要りません。</p>
 
-      <section>
-        <h2>公開プログラム</h2>
-        <p>現在、準備中です。</p>
-      </section>
+    <section>
+      <h2>公開プログラム</h2>
+      <div id="programs">
+        <p id="list-status" role="status">読み込んでいます…</p>
+      </div>
+    </section>
 
-      <p>授業用のURLを受け取った方は、そのURLを開いてください。</p>
-    </div>
-
-    <div id="lesson" hidden>
-      <h1>授業用プログラム</h1>
-
-      <section id="gate">
-        <h2>パスワードを入力</h2>
-        <form id="unlock">
-          <label for="password">先生から案内されたパスワード</label>
-          <input id="password" type="password" required>
-          <button type="submit">開く</button>
-        </form>
-        <p id="message" role="status"></p>
-        <small>見本用パスワード：<code>tree</code></small>
-      </section>
-
-      <section id="program" hidden>
-        <h2>クリスマスツリー</h2>
-        <p>授業で製作したクリスマスツリー用のプログラムです。</p>
-        <p>UIAPduinoをUSBケーブルでパソコンにつないでください。</p>
-        <button type="button" disabled>UIAPduinoに書き込む</button>
-        <p><small>画面見本のため、書き込みボタンは無効です。</small></p>
-      </section>
-    </div>
+    <p>授業用のURLを受け取った方は、そのURLを開いてください。</p>
   </main>
 
-  <script>
-    const byId = id => document.getElementById(id);
+  <footer>
+    <a href="https://github.com/tarosay/uiapduino-programs">GitHub リポジトリ</a>
+    — サイトのプログラムは MIT License です。配布しているプログラムの利用条件は、各プログラムの説明をご覧ください。
+  </footer>
 
-    function showPage() {
-      const isLesson = location.hash === "#lesson";
-      byId("top").hidden = isLesson;
-      byId("lesson").hidden = !isLesson;
-      byId("gate").hidden = false;
-      byId("program").hidden = true;
-      byId("unlock").reset();
-      byId("message").textContent = "";
+  <script type="module">
+    import { findBoard } from './lib/boards.js';
+    import { sha256Hex } from './lib/bundle-crypto.js';
+    import { createProgramCard, createHowTo } from './lib/program-card.js';
+
+    const box = document.getElementById('programs');
+    const listStatus = document.getElementById('list-status');
+
+    function isText(v) { return typeof v === 'string' && v.trim() !== ''; }
+
+    // 公開プログラムの bin を読み、一覧に書いた大きさ・SHA-256 と合うときだけ書き込めるようにする
+    async function loadBin(entry) {
+      const board = findBoard(entry.board);
+      if (!board) throw new Error('対象ボードがこのサイトに登録されていないため、書き込めません。');
+      if (typeof entry.bin !== 'string' || !/^[A-Za-z0-9._-]+\.bin$/.test(entry.bin)) {
+        throw new Error('プログラムのファイル名が正しくないため、書き込めません。');
+      }
+      const res = await fetch('programs/' + entry.bin, { cache: 'no-cache' }).catch(() => null);
+      if (!res || !res.ok) throw new Error('プログラムのファイルを読み込めませんでした。');
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > board.flashSize || bytes.length !== entry.size
+          || (await sha256Hex(bytes)) !== entry.sha256) {
+        throw new Error('プログラムのファイルが一覧の記録と合わないため、書き込めません。');
+      }
+      return { name: entry.name, board: entry.board, bytes };
     }
 
-    byId("unlock").addEventListener("submit", event => {
-      event.preventDefault();
-
-      if (byId("password").value !== "tree") {
-        byId("message").textContent = "パスワードを確認してください。";
+    async function main() {
+      let list;
+      try {
+        const res = await fetch('programs/index.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        if (!data || !Array.isArray(data.programs)) throw new Error('format');
+        list = data.programs;
+      } catch (e) {
+        listStatus.textContent = 'プログラムの一覧を読み込めませんでした。時間をおいて開き直してください。';
+        listStatus.className = 'err';
         return;
       }
 
-      byId("gate").hidden = true;
-      byId("program").hidden = false;
-    });
+      const entries = list.filter(p => p && isText(p.name) && isText(p.description) && isText(p.terms));
+      if (entries.length === 0) {
+        listStatus.textContent = '現在、準備中です。';
+        return;
+      }
 
-    window.addEventListener("hashchange", showPage);
-    showPage();
+      listStatus.remove();
+      for (const entry of entries) {
+        const card = createProgramCard(entry, undefined, '確認しています…');
+        box.append(card);
+        loadBin(entry).then(
+          program => card.setProgram(program),
+          e => card.setProgram(null, e.message),
+        );
+      }
+      box.append(createHowTo());
+    }
+
+    main();
   </script>
 </body>
 </html>
