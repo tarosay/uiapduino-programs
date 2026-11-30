@@ -1,26 +1,123 @@
-```markdown
-# UIAPduino プログラム集
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UIAPduino プログラム集｜画面見本</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f3f7f5;
+      color: #193a32;
+      font: 16px/1.7 system-ui, sans-serif;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+      padding: .7rem 5%;
+      background: #193a32;
+      color: white;
+    }
+    nav a { color: white; text-underline-offset: .25em; }
+    main { max-width: 48rem; margin: auto; padding: 2.5rem 1.2rem; }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.3; }
+    section {
+      margin: 1.5rem 0;
+      padding: 1.5rem;
+      border-top: 4px solid #267763;
+      border-radius: .5rem;
+      background: white;
+    }
+    h2 { margin: 0 0 .6rem; font-size: 1.3rem; }
+    p { margin: .6rem 0; }
+    label { display: block; margin-bottom: .3rem; }
+    input, button {
+      max-width: 100%;
+      padding: .55rem .85rem;
+      font: inherit;
+      border: 1px solid #68877c;
+      border-radius: .4rem;
+    }
+    button { background: #146754; color: white; cursor: pointer; }
+    button:disabled { background: #dae5df; color: #44564e; cursor: default; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <!-- 2つの入口を見比べるための、見本専用のナビゲーション -->
+  <nav aria-label="画面見本の切り替え">
+    <strong>画面見本</strong>
+    <a href="#top">公開トップ</a>
+    <a href="#lesson">授業専用URLを開く</a>
+  </nav>
 
-使いたいプログラムを選んで、ブラウザから UIAPduino に直接書き込むためのプログラム集です。
+  <main>
+    <div id="top">
+      <h1>UIAPduino プログラム集</h1>
+      <p>プログラムを選んで、ブラウザからUIAPduinoに直接書き込めます。</p>
 
-あらかじめコンパイルした `.bin` ファイルを WebHID で書き込むため、利用者は Arduino IDE のインストールや `.ino` ファイルのコンパイルをせずに利用できます。
+      <section>
+        <h2>公開プログラム</h2>
+        <p>現在、準備中です。</p>
+      </section>
 
-## 予定している使い方
+      <p>授業用のURLを受け取った方は、そのURLを開いてください。</p>
+    </div>
 
-1. WebHID 対応ブラウザで、プログラム一覧または配布された専用 URL を開きます。パスワード付きの場合は、案内されたパスワードを入力します。
-2. UIAPduino をデータ通信対応の USB ケーブルでパソコンに接続します。
-3. 使いたいプログラムの「UIAPduino に書き込む」ボタンを押します。機器の選択画面が表示されたら、接続した UIAPduino を選びます。
+    <div id="lesson" hidden>
+      <h1>授業用プログラム</h1>
 
-## プログラムの配布方法
+      <section id="gate">
+        <h2>パスワードを入力</h2>
+        <form id="unlock">
+          <label for="password">先生から案内されたパスワード</label>
+          <input id="password" type="password" required>
+          <button type="submit">開く</button>
+        </form>
+        <p id="message" role="status"></p>
+        <small>見本用パスワード：<code>tree</code></small>
+      </section>
 
-- **一般公開** — 公開一覧からプログラムを選んで書き込めます。
-- **パスワード付き** — 専用 URL とパスワードを受け取った人が利用できます。プログラム名・説明・`.bin` をまとめて暗号化し、利用者のブラウザで復号する予定です。公開リポジトリに置くのは暗号化済みのデータだけです。
+      <section id="program" hidden>
+        <h2>クリスマスツリー</h2>
+        <p>授業で製作したクリスマスツリー用のプログラムです。</p>
+        <p>UIAPduinoをUSBケーブルでパソコンにつないでください。</p>
+        <button type="button" disabled>UIAPduinoに書き込む</button>
+        <p><small>画面見本のため、書き込みボタンは無効です。</small></p>
+      </section>
+    </div>
+  </main>
 
-授業で使う場合は、複数のプログラムを授業ごとにまとめて配布することも想定しています。掲載時には、提供者と配布範囲・利用条件を確認します。
+  <script>
+    const byId = id => document.getElementById(id);
 
-## ライセンス
+    function showPage() {
+      const isLesson = location.hash === "#lesson";
+      byId("top").hidden = isLesson;
+      byId("lesson").hidden = !isLesson;
+      byId("gate").hidden = false;
+      byId("program").hidden = true;
+      byId("unlock").reset();
+      byId("message").textContent = "";
+    }
 
-本サイトの表示・書き込み機能のために本プロジェクトで作成したコードには、[MIT License](./LICENSE) を適用します。
+    byId("unlock").addEventListener("submit", event => {
+      event.preventDefault();
 
-配布する UIAPduino 用プログラム（`.bin` およびその暗号化ファイル）は、サイト本体の MIT License の対象外です。一般公開・パスワード付きのいずれについても、書き込みや再配布などの利用条件は各プログラムの説明欄に記載します。第三者のコードや素材には、それぞれのライセンスが適用されます。
-```
+      if (byId("password").value !== "tree") {
+        byId("message").textContent = "パスワードを確認してください。";
+        return;
+      }
+
+      byId("gate").hidden = true;
+      byId("program").hidden = false;
+    });
+
+    window.addEventListener("hashchange", showPage);
+    showPage();
+  </script>
+</body>
+</html>
