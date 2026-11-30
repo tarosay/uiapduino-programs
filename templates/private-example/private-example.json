@@ -1,0 +1,17 @@
+{
+  "type": "private",
+  "password": "",
+  "title": "見出し（パスワードで開いたページに出る）",
+  "programs": [
+    {
+      "sketch": "example",
+      "name": "プログラムの名前",
+      "description": "説明（省略可）。\n改行もできます。",
+      "options": "usb=webhid,opt=oslto",
+      "info": {
+        "学校": "〇〇中学校（省略可）",
+        "先生": "〇〇先生（省略可）"
+      }
+    }
+  ]
+}

@@ -22,12 +22,11 @@
 
 ## プログラムの配布方法
 
-- **一般公開** — 公開一覧からプログラムを選んで書き込めます。
-- **パスワード付き** — 専用 URL とパスワードを受け取った人が利用できます。プログラム名・説明・利用条件・対象ボード・`.bin` をまとめて管理者の PC で暗号化し（PBKDF2-HMAC-SHA-256 と AES-256-GCM）、利用者のブラウザで復号します。公開リポジトリに置くのは暗号化済みのデータだけです。1 つの専用 URL で複数のプログラムを配れます。
+- **一般公開** — トップページに、見出しごとにまとめて並びます。選んで書き込めます。
+- **パスワード付き** — 専用 URL とパスワードを受け取った人が利用できます。見出し・プログラム名・説明・対象ボード・`.bin` などをまとめて管理者の PC で暗号化し（PBKDF2-HMAC-SHA-256 と AES-256-GCM）、利用者のブラウザで復号します。公開リポジトリに置くのは暗号化済みのデータだけです。1 つの専用 URL で複数のプログラムを配れます。
 
-授業で使う場合は、複数のプログラムを授業ごとにまとめて配布することもできます。掲載時には、提供者と配布範囲・利用条件を確認します。
-
-プログラムの追加・限定教材の登録の手順は [ADMIN.md](./ADMIN.md) にあります。
+管理者は、`.ino` と設定の `.json` をリポジトリの `sketches/`（コミットしないフォルダ）に置き、`tools/build.mjs` を実行します。ビルドからサイトへの登録・暗号化までを、このツールが行います。
+手順は [ADMIN.md](./ADMIN.md) にあります。
 
 ## ファイルの構成
 
@@ -35,12 +34,12 @@
 docs/                         ← GitHub Pages で公開する部分（main ブランチの /docs）
   index.html                  ← トップ（公開プログラムの一覧）
   lesson/index.html           ← 限定教材のページ（専用 URL: lesson/?id=<ID>）
-  lesson/data/<ID>.json       ← 暗号化した限定教材（tools/encrypt-bundle.mjs が作る）
-  programs/index.json         ← 公開プログラムの一覧（tools/add-public-program.mjs が更新する）
-  programs/<id>.bin           ← 公開プログラム
+  lesson/data/<ID>.json       ← 暗号化した限定教材（tools/build.mjs が作る）
+  programs/index.json         ← 公開プログラムの一覧（tools/build.mjs が更新する）
+  programs/<sketch>.bin       ← 公開プログラム
   style.css
   lib/
-    boards.js                 ← 対象ボードの一覧（書き込みモードの USB の番号など）
+    boards.js                 ← 対象ボードの一覧（ビルドに使うボード、書き込みモードの USB の番号など）
     bundle-crypto.js          ← 限定教材の暗号化・復号（ブラウザとツールで共通）
     writer.js                 ← 書き込みボタン（キャンセル・失敗・完了の区別、二重実行の防止）
     env-check.js              ← 書き込めない環境の判定と注意書き
@@ -48,8 +47,9 @@ docs/                         ← GitHub Pages で公開する部分（main ブ�
     flasher/
       rv003usb_webflasher.js  ← rv003usb ブートローダへの書き込み（第三者のコード。MIT）
 tools/
-  add-public-program.mjs      ← 公開プログラムを一覧に追加する
-  encrypt-bundle.mjs          ← 限定教材を暗号化する
+  build.mjs                   ← sketches/ に置いたフォルダをビルドして、公開の登録か暗号化をする
+sketches/                     ← 管理者がプログラムを置く場所（.gitignore で除外。コミットしない）
+templates/                    ← sketches/ に置くフォルダのひな型（公開用・非公開用）
 ADMIN.md                      ← 管理者向けの手順
 ```
 
@@ -63,6 +63,6 @@ ADMIN.md                      ← 管理者向けの手順
 
 本サイトの表示・書き込み機能のために本プロジェクトで作成したコードには、[MIT License](./LICENSE) を適用します。
 
-配布する UIAPduino 用プログラム（`.bin` およびその暗号化ファイル）は、サイト本体の MIT License の対象外です。一般公開・パスワード付きのいずれについても、書き込みや再配布などの利用条件は各プログラムの説明欄に記載します。第三者のコードや素材には、それぞれのライセンスが適用されます。
+配布する UIAPduino 用プログラム（`.bin` およびその暗号化ファイル）は、サイト本体の MIT License の対象外です。パスワード付きのプログラムの利用条件は、パスワードを配る先生が伝えます。第三者のコードや素材には、それぞれのライセンスが適用されます。
 
 `docs/lib/flasher/rv003usb_webflasher.js` は第三者のコードで、ファイルの先頭に書かれた MIT License（著作権者: Wong Cho Ching、CNLohr ほか）が適用されます。

@@ -13,6 +13,8 @@ export const BOARDS = Object.freeze({
   'uiapduino-ch32v003': Object.freeze({
     label: 'UIAPduino（CH32V003）',
     flashSize: 16384,
+    // ビルドに使う arduino-cli のボード（tools/build.mjs が使う）。.json の options は、この後ろに付ける
+    fqbn: 'UIAP_HID:ch32v:CH32V003',
     bootloader: Object.freeze({ vendorId: 0x1209, productId: 0xB803 }),
   }),
 });

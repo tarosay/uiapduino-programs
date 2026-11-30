@@ -1,6 +1,6 @@
 // 限定教材の暗号化と復号。
 //
-// ブラウザ（lesson/index.html）と Node.js（tools/encrypt-bundle.mjs）の両方から読む。
+// ブラウザ（lesson/index.html）と Node.js（tools/build.mjs）の両方から読む。
 // どちらも Web Crypto（globalThis.crypto.subtle）だけを使うので、暗号化と復号が同じ処理になる。
 //
 // ── 方式 ───────────────────────────────────────────────────────────────
@@ -8,10 +8,17 @@
 //   暗号: AES-256-GCM（IV 12 バイト、認証タグ 128 ビット）
 //   salt と IV は暗号化のたびに新しく乱数で作る。
 //
-//   暗号化する中身（平文）は、教材の名前・説明・利用条件・対象ボード・bin をまとめた JSON。
+//   暗号化する中身（平文）は、見出し・プログラムの名前・説明・info・対象ボード・bin をまとめた JSON。
 //   ファイルに平文で残るのは、形式・ID・鍵の作り方（反復回数と salt）・IV だけ。
 //   これらは AES-GCM の追加認証データ（AAD）に入れてあるので、1 文字でも書き換えると復号に失敗する。
 //   ID も AAD に入るので、別の ID のファイルと差し替えても開けない。
+//
+// ── ID（URL の ?id=…）──────────────────────────────────────────────────
+//   sketches/ に置いたフォルダの名前を、パスワードを鍵にしてハッシュにしたもの（deriveBundleId）。
+//   フォルダ名とパスワードが同じなら毎回同じ ID になるので、作り直しても URL は変わらない。
+//   URL からフォルダ名（学校名などを含むことがある）は分からない。
+//   ハッシュには復号の鍵と同じ PBKDF2（同じ反復回数）を使う。速いハッシュにすると、
+//   フォルダ名を言い当てた人が ID を手がかりにパスワードを速く試せてしまうため。
 //
 // ⚠ パスワードはこのモジュールの外へ出さない（保存しない・ログに出さない）。
 
@@ -29,7 +36,7 @@ const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const MAX_PROGRAMS = 50;
 
-/** 限定教材の ID。URL とファイル名に使う。中身が分からない乱数の文字列。 */
+/** 限定教材の ID。URL とファイル名に使う。 */
 export const ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /**
@@ -86,14 +93,26 @@ export async function sha256Hex(bytes) {
   return Array.from(d, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** 新しい限定教材の ID（乱数 12 バイト → 16 文字）。 */
-export function newBundleId() {
-  return bytesToBase64Url(randomBytes(12));
-}
-
 function normalizePassword(password) {
   if (typeof password !== 'string') throw new BundleError('decrypt', 'パスワードがありません');
   return password.normalize('NFC');
+}
+
+const ID_SALT_PREFIX = 'uiapduino-programs/lesson-id\u0000';
+
+/**
+ * 限定教材の ID（16 バイト → 22 文字）。フォルダ名とパスワードから決まる。
+ * 管理者の PC（tools/build.mjs）だけが使う。ブラウザは URL の ID をそのまま使う。
+ */
+export async function deriveBundleId(folderName, password) {
+  if (typeof folderName !== 'string' || folderName === '') throw new BundleError('format', 'フォルダ名がありません');
+  const base = await subtle().importKey('raw', enc.encode(normalizePassword(password)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await subtle().deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(ID_SALT_PREFIX + folderName.normalize('NFC')), iterations: PBKDF2_ITERATIONS },
+    base,
+    128,
+  );
+  return bytesToBase64Url(new Uint8Array(bits));
 }
 
 async function deriveKey(password, salt, iterations, usage) {
@@ -120,15 +139,30 @@ function isNonEmptyString(v, max) {
   return typeof v === 'string' && v.trim() !== '' && v.length <= max;
 }
 
+const MAX_INFO = 50;
+
+/**
+ * info（見出しと中身の組）を確かめる。書いた順を保つため、[見出し, 中身] の配列で持つ。
+ * 無いときは空の配列を返す。
+ */
+export function checkInfo(info, at) {
+  if (info === undefined) return [];
+  if (!Array.isArray(info) || info.length > MAX_INFO) throw new BundleError('content', `${at}.info の形が違います`);
+  return info.map((pair, j) => {
+    if (!Array.isArray(pair) || pair.length !== 2 || !isNonEmptyString(pair[0], 100) || !isNonEmptyString(pair[1], 1000)) {
+      throw new BundleError('content', `${at}.info の ${j + 1} 番目の形が違います`);
+    }
+    return [pair[0], pair[1]];
+  });
+}
+
 /**
  * 平文の中身を確かめ、書き込みに使える形にする。
  * 暗号化の前（ツール）と復号の後（ブラウザ）の両方で同じ確認をする。
  */
 async function checkPayload(payload) {
   if (!payload || typeof payload !== 'object') throw new BundleError('content', '中身の形が違います');
-  if (payload.title !== undefined && !isNonEmptyString(payload.title, 200)) {
-    throw new BundleError('content', 'title が文字列ではありません');
-  }
+  if (!isNonEmptyString(payload.title, 200)) throw new BundleError('content', 'title がありません');
   const list = payload.programs;
   if (!Array.isArray(list) || list.length === 0 || list.length > MAX_PROGRAMS) {
     throw new BundleError('content', `programs は 1〜${MAX_PROGRAMS} 件にしてください`);
@@ -138,8 +172,10 @@ async function checkPayload(payload) {
     const at = `programs[${i}]`;
     if (!p || typeof p !== 'object') throw new BundleError('content', `${at} の形が違います`);
     if (!isNonEmptyString(p.name, 200)) throw new BundleError('content', `${at}.name がありません`);
-    if (!isNonEmptyString(p.description, 4000)) throw new BundleError('content', `${at}.description がありません`);
-    if (!isNonEmptyString(p.terms, 4000)) throw new BundleError('content', `${at}.terms（利用条件）がありません`);
+    if (p.description !== undefined && !isNonEmptyString(p.description, 4000)) {
+      throw new BundleError('content', `${at}.description の形が違います`);
+    }
+    const info = checkInfo(p.info, at);
     const board = findBoard(p.board);
     if (!board) throw new BundleError('content', `${at}.board が対応していないボードです`);
     let bytes;
@@ -151,7 +187,7 @@ async function checkPayload(payload) {
       throw new BundleError('content', `${at}.bin の照合に失敗しました`);
     }
     programs.push({
-      name: p.name, description: p.description, terms: p.terms,
+      name: p.name, description: p.description, info,
       board: p.board, bytes, size: p.size, sha256: p.sha256,
     });
   }
@@ -159,8 +195,8 @@ async function checkPayload(payload) {
 }
 
 /**
- * 限定教材を暗号化する（管理者の PC で tools/encrypt-bundle.mjs から使う）。
- * @param {{title?:string, programs:{name,description,terms,board,bytes:Uint8Array}[]}} bundle
+ * 限定教材を暗号化する（管理者の PC で tools/build.mjs から使う）。
+ * @param {{title:string, programs:{name,description?,info?,board,bytes:Uint8Array}[]}} bundle
  * @param {string} password
  * @param {string} id
  * @returns {Promise<object>} lesson/data/<id>.json に書く内容
@@ -170,13 +206,15 @@ export async function encryptBundle(bundle, password, id, iterations = PBKDF2_IT
   if (normalizePassword(password).length < MIN_PASSWORD_LENGTH) {
     throw new BundleError('decrypt', `パスワードは ${MIN_PASSWORD_LENGTH} 文字以上にしてください`);
   }
-  const payload = { programs: [] };
-  if (bundle.title !== undefined) payload.title = bundle.title;
+  const payload = { title: bundle.title, programs: [] };
   for (const p of bundle.programs || []) {
-    payload.programs.push({
-      name: p.name, description: p.description, terms: p.terms, board: p.board,
-      size: p.bytes.length, sha256: await sha256Hex(p.bytes), bin: bytesToBase64(p.bytes),
+    const q = { name: p.name };
+    if (p.description !== undefined) q.description = p.description;
+    if (p.info && p.info.length) q.info = p.info;
+    Object.assign(q, {
+      board: p.board, size: p.bytes.length, sha256: await sha256Hex(p.bytes), bin: bytesToBase64(p.bytes),
     });
+    payload.programs.push(q);
   }
   await checkPayload(payload);
 
@@ -201,7 +239,7 @@ export async function encryptBundle(bundle, password, id, iterations = PBKDF2_IT
 /**
  * 限定教材を復号する。正しく開けて中身の確認が全部通ったときだけ値を返し、
  * それ以外は BundleError を投げる。
- * @returns {Promise<{title?:string, programs:{name,description,terms,board,bytes:Uint8Array,size,sha256}[]}>}
+ * @returns {Promise<{title:string, programs:{name,description?,info:[string,string][],board,bytes:Uint8Array,size,sha256}[]}>}
  */
 export async function decryptBundle(file, password, expectedId) {
   const h = file;

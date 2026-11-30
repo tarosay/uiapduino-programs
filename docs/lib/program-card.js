@@ -1,4 +1,4 @@
-// プログラム 1 本分の表示（名前・説明・対象ボード・利用条件・書き込みボタン）。
+// プログラム 1 本分の表示（名前・info・説明・対象ボード・書き込みボタン）。
 // 公開一覧と限定教材のページで共通に使う。
 // 中身はすべて textContent で入れる（データに HTML が入っていても、そのまま文字として出す）。
 
@@ -13,19 +13,27 @@ function el(tag, className, text) {
 }
 
 /**
- * @param {{name:string, description:string, terms:string, board:string}} info 表示する内容
+ * @param {{name:string, description?:string, info?:[string,string][], board:string}} entry 表示する内容
+ *   info は .json に書いた「見出しと中身の組」を、書いた順に並べたもの
  * @param {{name:string, board:string, bytes:Uint8Array}|null} program 書き込むもの（まだ無いときは null）
  * @param {string} [unavailableMessage]
  */
-export function createProgramCard(info, program, unavailableMessage) {
+export function createProgramCard(entry, program, unavailableMessage) {
   const card = el('article', 'program');
-  card.append(el('h3', '', info.name));
-  card.append(el('p', 'description', info.description));
+  card.append(el('h3', '', entry.name));
+
+  if (Array.isArray(entry.info) && entry.info.length) {
+    const info = el('dl', 'info');
+    for (const [label, value] of entry.info) info.append(el('dt', '', label), el('dd', '', value));
+    card.append(info);
+  }
+  if (typeof entry.description === 'string' && entry.description.trim() !== '') {
+    card.append(el('p', 'description', entry.description));
+  }
 
   const dl = el('dl');
-  const board = findBoard(info.board);
-  dl.append(el('dt', '', '対象ボード'), el('dd', '', board ? board.label : `未対応のボード（${info.board}）`));
-  dl.append(el('dt', '', '利用条件'), el('dd', 'terms', info.terms));
+  const board = findBoard(entry.board);
+  dl.append(el('dt', '', '対象ボード'), el('dd', '', board ? board.label : `未対応のボード（${entry.board}）`));
   card.append(dl);
 
   const slot = el('div', 'writer-slot');

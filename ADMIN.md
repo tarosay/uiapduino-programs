@@ -1,158 +1,156 @@
 # 管理者向けの手順
 
-プログラムを載せる・限定教材を登録するための手順です。
-例に出てくる名前・ID・パスワードは、すべて架空のものです。
+プログラムをサイトに載せるための手順です。公開のプログラムも、パスワード付き（非公開）のプログラムも、同じ手順で載せられます。
+例に出てくる名前・パスワードは、すべて架空のものです。
 
-必要なもの: Node.js 20 以降（Web Crypto を使うため）。道具はリポジトリのルートで実行します。
-
----
-
-## 共通: `.bin` を作る
-
-配布するプログラムは、管理者の PC で `.ino` をビルドした `.bin` です。
-対象ボードは今のところ `uiapduino-ch32v003`（UIAPduino（CH32V003）、Flash 16,384 バイト）だけです
-（一覧は `docs/lib/boards.js`）。
-
-- arduino-cli でビルドすると、`--output-dir` に `<スケッチ名>.ino.bin` ができます
-- Flash に入る大きさの判断は、arduino-cli の表示ではなく `.bin` の大きさで行ってください
-  （表示は `.init` の分だけ実際より少なく出ます）
-- 書き込みは、書き込みモードの UIAPduino（USB の番号 `1209:B803`）に対して行います
+必要なもの: Node.js 20 以降、Arduino IDE（中の arduino-cli と UIAP_HID のボードパッケージを使います）。
 
 ---
 
-## 公開プログラムを追加する
+## 流れ
 
-公開プログラムは、だれでもトップページから書き込めます。中身は暗号化されません。
+1. リポジトリの `sketches/` に、フォルダを 1 つ置きます（置き方は下）。`sketches/` は `.gitignore` で除外してあるので、コミットされません。
+2. Claude に「`example-class` をビルドして」のように伝えます。Claude が次のコマンドを実行し、結果を返事に書きます。
 
-### 1. 定義ファイルを書く
+   ```powershell
+   node tools/build.mjs example-class
+   ```
 
-`.bin` と同じフォルダに、次のような JSON を置きます（例: `D:\work\public\led-blink.json`）。
+3. ツールは次の順に処理します。
+   1. `.json` を読んで確かめます。ここで止まったときは、何も動かしません。
+   2. フォルダを、リポジトリの外の `D:\work\uiapduino-sketches\` へ移動します。
+   3. `.ino` をビルドし、`.bin` が Flash に収まるかを確かめます。
+   4. 公開ならトップページに載せます。非公開なら暗号化し、専用 URL を作ります。
+4. `docs/` の変更を確かめて、コミットします（コミットは、言われたときに Claude が行います）。
+
+---
+
+## 置き方
+
+```
+sketches/
+  example-class/
+    example-class.json        ← フォルダと同じ名前の .json
+    signal/
+      signal.ino              ← .ino はフォルダ名と同じ名前（Arduino の決まり）
+    melody/
+      melody.ino
+```
+
+- `sketches/` の下のフォルダ 1 つが、ページの見出し 1 つ分のまとまりになります。
+- `.json` は外側のフォルダに 1 つだけ置きます。`.ino` のフォルダには `.ino`（と、そのスケッチが使うファイル）だけを入れます。
+- 1 本だけ配るときも同じ形で、`.ino` のフォルダが 1 つになるだけです。
+
+### ひな型
+
+`templates/` に、そのまま使えるひな型があります。
+
+- `templates/public-example/` … 公開用
+- `templates/private-example/` … 非公開用（`password` が空なので、書かないとエラーで止まります）
+
+フォルダごと `sketches/` にコピーし、フォルダ名と `.json` の名前を同じ名前に変えて使います。
+`.ino` のフォルダ（`example`）も、名前を変えたら `.json` の `sketch` と `.ino` の名前をそろえてください。
+
+---
+
+## `.json` の書き方
 
 ```json
 {
-  "id": "led-blink",
-  "name": "LED の点滅（例）",
-  "description": "基板の LED を 1 秒ごとに点滅させます。",
-  "terms": "自由に書き込んで使えます。再配布は元のリポジトリの案内に従ってください。",
-  "board": "uiapduino-ch32v003",
-  "bin": "led-blink.ino.bin"
-}
-```
-
-| 項目 | 内容 |
-|---|---|
-| `id` | 英小文字・数字・ハイフン。`docs/programs/<id>.bin` のファイル名になる |
-| `name` | 一覧に出る名前 |
-| `description` | 説明（改行可） |
-| `terms` | 利用条件（書き込み・再配布などの条件。サイト本体の MIT License とは別） |
-| `board` | 対象ボードの ID（`docs/lib/boards.js` にあるもの） |
-| `bin` | `.bin` のパス（定義ファイルからの相対） |
-
-### 2. 一覧に登録する
-
-```powershell
-node tools/add-public-program.mjs D:\work\public\led-blink.json
-```
-
-`docs/programs/led-blink.bin` にコピーされ、`docs/programs/index.json` に大きさと SHA-256 が記録されます。
-同じ `id` で実行すると置き換えます。ページは、ファイルの大きさと SHA-256 が記録と合うときだけ
-書き込みボタンを押せるようにします。
-
-### 3. 確認してコミットする
-
-`docs/programs/index.json` と `docs/programs/<id>.bin` をコミットして push すると公開されます。
-
-取り下げるときは、`docs/programs/index.json` からその項目を消し、`docs/programs/<id>.bin` を削除します。
-
----
-
-## 限定教材を登録する
-
-限定教材は、専用 URL とパスワードを受け取った人だけが開けます。
-名前・説明・利用条件・対象ボード・`.bin` をまとめて、管理者の PC で暗号化します。
-公開リポジトリに入るのは暗号化したファイル（`docs/lesson/data/<ID>.json`）だけです。
-
-### ⚠ 公開リポジトリに入れてはいけないもの
-
-- 教材の定義ファイル（名前・説明が平文で入っている）
-- 元の `.ino`、平文の `.bin`
-- パスワード（メモも含む）
-- 依頼のメール・指示文、作品名・学校名・先生名などの内部情報
-
-定義ファイルと `.bin` は、**リポジトリの外**（例: `D:\work\lessons\`）に置いてください。
-`tools/encrypt-bundle.mjs` は、定義や `.bin` がリポジトリの中にあると止まります。
-
-### 1. 定義ファイルを書く
-
-例: `D:\work\lessons\example-class\bundle.json`
-
-```json
-{
-  "title": "電子工作入門（例）",
+  "type": "private",
+  "password": "k7Rm2xQp9w",
+  "title": "電子工作入門",
   "programs": [
     {
-      "name": "信号機（例）",
+      "sketch": "signal",
+      "name": "信号機",
       "description": "赤・黄・緑の LED を順番に点けます。",
-      "terms": "この授業の受講者が、自分の UIAPduino に書き込むためだけに使えます。再配布はできません。",
-      "board": "uiapduino-ch32v003",
-      "bin": "signal.ino.bin"
+      "options": "usb=nousb",
+      "info": { "学校": "〇〇中学校", "教科": "技術", "先生": "〇〇先生" }
     },
     {
-      "name": "メロディ（例）",
-      "description": "ブザーで短い曲を鳴らします。",
-      "terms": "この授業の受講者が、自分の UIAPduino に書き込むためだけに使えます。再配布はできません。",
-      "board": "uiapduino-ch32v003",
-      "bin": "melody.ino.bin"
+      "sketch": "melody",
+      "name": "メロディ"
     }
   ]
 }
 ```
 
-- `title` は省略できます（パスワードで開いたあとに見出しとして出ます）
-- `programs` には 1〜50 本書けます。1 つの専用 URL で、ここに書いた全部を配れます
-- 項目の意味は公開プログラムと同じです（`id` は不要）
+| 項目 | 決まり |
+|---|---|
+| `type` | 必須。`public`（公開）か `private`（非公開＝パスワード付き） |
+| `password` | 非公開のとき必須（8 文字以上）。公開で書いてあるとエラー |
+| `title` | 必須。まとまりの見出し。トップページでも、非公開のページでも出る |
+| `programs` | 必須。1〜50 本。書いた順にページに並ぶ |
+| `sketch` | 必須。`.ino` のフォルダ名。公開では、サイトに置く `.bin` の名前にもなるので、英小文字・数字・ハイフンだけ |
+| `name` | 必須。プログラムの名前 |
+| `description` | 省略可。説明（`\n` で改行できる） |
+| `board` | 省略可。省略時は `uiapduino-ch32v003`（ボードの一覧は `docs/lib/boards.js`） |
+| `options` | 省略可。Arduino IDE の「ツール」メニューのボード設定を、arduino-cli と同じ書き方で書く（例: `"usb=nousb,opt=oslto"`）。省略した設定は、Arduino IDE でボードを選んだ直後の初期値になる |
+| `info` | 省略可。「学校」「先生」など、見出しと中身の組を自由に書ける。名前の下に、書いた順で出る |
 
-### 2. 暗号化する
+ここに無い項目を書くと、書き間違いとみなしてエラーになります。
 
-PowerShell で実行します（Git Bash の mintty ではパスワードを入力できません）。
+利用条件はサイトに出しません。非公開のプログラムの利用条件は、パスワードを配る先生が伝えます。
 
-```powershell
-node tools/encrypt-bundle.mjs D:\work\lessons\example-class\bundle.json
-```
+---
 
-パスワードを 2 回入力します。入力した文字は画面に出ません。
-パスワードはコマンドの引数・環境変数・ファイルでは受け取りません（履歴やログに残さないため）。
+## 移動先（`D:\work\uiapduino-sketches\`）
 
-終わると、次のように表示されます（ID は毎回ランダム）。
+処理したフォルダは、`D:\work\uiapduino-sketches\<フォルダ名>\` に移ります。リポジトリの中には残りません。
+非公開の場合は、そこに `URL.txt`（専用 URL）もできます。
 
-```
-書き出しました: docs/lesson/data/Q2x9LmN4pT7vRkWa.json
-プログラム 2 本
-  - 信号機（例）（5124 バイト）
-  - メロディ（例）（6880 バイト）
-専用 URL: https://tarosay.github.io/uiapduino-programs/lesson/?id=Q2x9LmN4pT7vRkWa
-```
+移動先に同じ名前のフォルダがあるときは、次のようにします。
 
-ツールは書き出す前に、同じパスワードで開き直して `.bin` が元と一致すること、
-書き出す内容にパスワード・名前・説明・利用条件が平文で入っていないことを確かめます。
+- 移動先にあるファイルが、すべて移動元にもある … 上書きします
+- 移動先にだけあるファイルがある … 止めて、そのファイルの一覧を出します（ツールが作った `URL.txt` は除きます）
 
-### 3. コミットして配る
+### 中身を直して作り直す
 
-`docs/lesson/data/<ID>.json` だけをコミットして push します。
-先生には **専用 URL** と **パスワード** を別々に伝えてください。
+`D:\work\uiapduino-sketches\<フォルダ名>\` のフォルダを `sketches/` に戻し、直してから、もう一度実行します。
 
-### 中身を差し替える（URL はそのまま）
+- 公開 … 同じフォルダ名のまとまりを、トップページで置き換えます。なくしたプログラムの `.bin` は消します。
+- 非公開 … フォルダ名とパスワードが同じなら、同じ URL のまま作り直します。
 
-定義ファイルや `.bin` を直して、`--id` に今の ID を付けて実行します。
-salt と IV は毎回新しく作られます。パスワードも変えられます。
+---
 
-```powershell
-node tools/encrypt-bundle.mjs D:\work\lessons\example-class\bundle.json --id Q2x9LmN4pT7vRkWa
-```
+## 公開
 
-### 配布をやめる
+`docs/programs/<sketch>.bin` に `.bin` を置き、`docs/programs/index.json` に、まとまりごとに記録します（大きさと SHA-256 も記録します）。
+トップページは、ファイルの大きさと SHA-256 が記録と合うときだけ、書き込みボタンを押せるようにします。
 
-`docs/lesson/data/<ID>.json` を削除してコミットします。
+ほかのフォルダと同じ `sketch` の名前は使えません（サイトでは同じファイルになるため）。
+
+**取り下げる**: `docs/programs/index.json` から、そのまとまり（`folder` がフォルダ名のもの）を消し、そのまとまりの `docs/programs/<sketch>.bin` を削除します。
+
+---
+
+## 非公開（パスワード付き）
+
+名前・説明・info・見出し・`.bin` をまとめて暗号化し、`docs/lesson/data/<ID>.json` に書きます。
+公開リポジトリに入るのは、この暗号化したファイルだけです。
+
+専用 URL は `https://tarosay.github.io/uiapduino-programs/lesson/?id=<ID>` です。
+先生には、**専用 URL** と **パスワード** を別々に伝えてください。
+
+### ID（URL の `?id=…`）
+
+フォルダ名を、パスワードを鍵にしてハッシュにしたものです。
+
+- フォルダ名とパスワードが同じなら、何度作り直しても同じ URL になります。
+- URL を見ても、フォルダ名（学校名などを入れてもよい）は分かりません。パスワードを知らなければ、フォルダ名を言い当てても確かめられません。
+- パスワードを変えて作り直すと、URL も変わります。そのとき前の URL のファイルは残る（前のパスワードで開けるまま）ので、ツールが知らせます。要らなければ削除してください。
+
+### ⚠ 公開リポジトリに入れてはいけないもの
+
+`sketches/` と `D:\work\uiapduino-sketches\` の中身（`.json` にはパスワードが平文で入っています）、元の `.ino`、平文の `.bin`。
+ツールは、`sketches/` が `.gitignore` で除外されていないと止まります。
+書き出す前には、同じパスワードで開き直して `.bin` が元と一致すること、
+書き出す内容にパスワード・フォルダ名・見出し・名前・説明・info が平文で入っていないことを確かめます。
+
+### 取り下げる
+
+`docs/lesson/data/<ID>.json` を削除してコミットします（ID は `URL.txt` の `?id=` の後ろ）。
 ただし、公開リポジトリの履歴には暗号化したファイルが残ります。
 パスワードが外に出た場合は、履歴から開けてしまうので、配布をやめるだけでは防げません。
 
@@ -164,7 +162,7 @@ node tools/encrypt-bundle.mjs D:\work\lessons\example-class\bundle.json --id Q2x
 
 - 8 文字以上（ツールの下限）。英字と数字を混ぜた、ランダムな 10 文字以上を勧めます
 - 名前・学校名・日付・`password` のような推測しやすい語は避けます
-- 教材ごとに別のパスワードにします
+- まとまりごとに別のパスワードにします
 
 ### 暗号の方式（参考）
 
@@ -172,10 +170,14 @@ node tools/encrypt-bundle.mjs D:\work\lessons\example-class\bundle.json --id Q2x
 
 | 項目 | 内容 |
 |---|---|
+| ID | PBKDF2-HMAC-SHA-256（鍵: パスワード、salt: 固定の文字列＋フォルダ名、60 万回）の先頭 16 バイトを base64url にした 22 文字 |
 | 鍵の導出 | PBKDF2-HMAC-SHA-256、600,000 回、salt 16 バイト（暗号化のたびに乱数） |
 | 暗号 | AES-256-GCM、IV 12 バイト（暗号化のたびに乱数）、認証タグ 128 ビット |
 | 追加認証データ | 形式・版・ID・鍵の導出の設定・salt・IV。どれかを書き換えると開けない |
-| 平文の中身 | JSON（`title`、`programs[]` の `name`・`description`・`terms`・`board`・`size`・`sha256`・`bin`（base64）） |
+| 平文の中身 | JSON（`title`、`programs[]` の `name`・`description`・`info`・`board`・`size`・`sha256`・`bin`（base64）） |
+
+ID のハッシュに速いハッシュ（HMAC 1 回）を使わないのは、フォルダ名を言い当てた人が、ID を手がかりにパスワードを速く試せてしまうためです。
+ID も、復号の鍵と同じ重さ（60 万回）にしてあります。
 
 ブラウザは、正しく復号でき、さらに各 `.bin` の大きさと SHA-256 が中の記録と合い、
 対象ボードが登録済みで Flash に収まるときだけ、書き込みボタンを出します。
@@ -185,6 +187,6 @@ node tools/encrypt-bundle.mjs D:\work\lessons\example-class\bundle.json --id Q2x
 
 ## 対象ボードを増やす
 
-`docs/lib/boards.js` に 1 件足します。`bootloader` は、そのボードの書き込みモードの USB の番号です。
+`docs/lib/boards.js` に 1 件足します。`fqbn` はビルドに使う arduino-cli のボード、`bootloader` はそのボードの書き込みモードの USB の番号です。
 書き込み処理（`rv003usb_webflasher.js`）は CH32V003 の rv003usb ブートローダ用なので、
 別の書き込み方式のボードは、書き込み処理も合わせて確かめてから足してください。

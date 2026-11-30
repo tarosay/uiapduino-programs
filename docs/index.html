@@ -12,19 +12,16 @@
     <div id="env-slot"></div>
     <p>プログラムを選んで、ブラウザからUIAPduinoに直接書き込めます。Arduino IDE のインストールやコンパイルは要りません。</p>
 
-    <section>
-      <h2>公開プログラム</h2>
-      <div id="programs">
-        <p id="list-status" role="status">読み込んでいます…</p>
-      </div>
-    </section>
+    <div id="groups">
+      <p id="list-status" role="status">読み込んでいます…</p>
+    </div>
 
     <p>授業用のURLを受け取った方は、そのURLを開いてください。</p>
   </main>
 
   <footer>
     <a href="https://github.com/tarosay/uiapduino-programs">GitHub リポジトリ</a>
-    — サイトのプログラムは MIT License です。配布しているプログラムの利用条件は、各プログラムの説明をご覧ください。
+    — サイトのプログラムは MIT License です。
   </footer>
 
   <script type="module">
@@ -36,10 +33,16 @@
     // 見出しの下に出す
     showEnvWarning(document.getElementById('env-slot'));
 
-    const box = document.getElementById('programs');
+    const box = document.getElementById('groups');
     const listStatus = document.getElementById('list-status');
 
     function isText(v) { return typeof v === 'string' && v.trim() !== ''; }
+
+    function el(tag, text) {
+      const e = document.createElement(tag);
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
 
     // 公開プログラムの bin を読み、一覧に書いた大きさ・SHA-256 と合うときだけ書き込めるようにする
     async function loadBin(entry) {
@@ -59,35 +62,47 @@
     }
 
     async function main() {
-      let list;
+      // programs/index.json は tools/build.mjs が書く。
+      // sketches/ に置いたフォルダ 1 つが groups の 1 件で、title を見出しにしてまとめて出す。
+      let groups;
       try {
         const res = await fetch('programs/index.json', { cache: 'no-cache' });
         if (!res.ok) throw new Error(String(res.status));
         const data = await res.json();
-        if (!data || !Array.isArray(data.programs)) throw new Error('format');
-        list = data.programs;
+        if (!data || data.version !== 2 || !Array.isArray(data.groups)) throw new Error('format');
+        groups = data.groups;
       } catch (e) {
         listStatus.textContent = 'プログラムの一覧を読み込めませんでした。時間をおいて開き直してください。';
         listStatus.className = 'err';
         return;
       }
 
-      const entries = list.filter(p => p && isText(p.name) && isText(p.description) && isText(p.terms));
-      if (entries.length === 0) {
+      const shown = groups
+        .filter(g => g && isText(g.title) && Array.isArray(g.programs))
+        .map(g => ({ title: g.title, programs: g.programs.filter(p => p && isText(p.name)) }))
+        .filter(g => g.programs.length > 0);
+      if (shown.length === 0) {
         listStatus.textContent = '現在、準備中です。';
         return;
       }
 
       listStatus.remove();
-      for (const entry of entries) {
-        const card = createProgramCard(entry, undefined, '確認しています…');
-        box.append(card);
-        loadBin(entry).then(
-          program => card.setProgram(program),
-          e => card.setProgram(null, e.message),
-        );
+      for (const group of shown) {
+        const section = el('section');
+        section.append(el('h2', group.title));
+        for (const entry of group.programs) {
+          const card = createProgramCard(entry, undefined, '確認しています…');
+          section.append(card);
+          loadBin(entry).then(
+            program => card.setProgram(program),
+            e => card.setProgram(null, e.message),
+          );
+        }
+        box.append(section);
       }
-      box.append(createHowTo());
+      const howto = el('section');
+      howto.append(createHowTo());
+      box.append(howto);
     }
 
     main();

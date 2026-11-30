@@ -1,0 +1,15 @@
+{
+  "type": "public",
+  "title": "見出し（トップページに出る）",
+  "programs": [
+    {
+      "sketch": "example",
+      "name": "プログラムの名前",
+      "description": "説明（省略可）。\n改行もできます。",
+      "options": "usb=webhid,opt=oslto",
+      "info": {
+        "作った人": "〇〇（省略可）"
+      }
+    }
+  ]
+}
