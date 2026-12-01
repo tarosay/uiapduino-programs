@@ -9,22 +9,33 @@
   <link rel="icon" type="image/png" href="../icons/icon-192.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 </head>
-<body>
+<body class="page-group">
+  <header class="site-bar">
+    <a class="brand" href="../"><img src="../icons/icon-192.png" alt="" width="36" height="36">UIAPduino プログラム集</a>
+    <nav><a href="../">UIAPduino プログラム集のトップへ</a></nav>
+  </header>
+  <div class="hero">
+    <div class="hero-inner">
+      <div>
+        <h1 id="title">プログラム集</h1>
+        <p id="subtitle" class="lead" hidden></p>
+      </div>
+      <!-- 写真があれば写真、なければロゴの絵 -->
+      <div class="visual" aria-hidden="true"><img id="visual-img" src="../icons/icon-512.png" alt=""></div>
+    </div>
+  </div>
   <main>
-    <header class="page-head">
-      <a href="../">UIAPduino プログラム集のトップへ</a>
-    </header>
-    <h1 id="title">プログラム集</h1>
-    <p id="subtitle" class="subtitle" hidden></p>
     <div id="env-slot"></div>
 
-    <section id="group">
+    <div id="group">
       <p id="status" role="status">読み込んでいます…</p>
       <div id="programs"></div>
-    </section>
-
-    <p><a href="../">UIAPduino プログラム集のトップへ</a></p>
+    </div>
   </main>
+
+  <footer>
+    <a href="../">UIAPduino プログラム集のトップへ</a>
+  </footer>
 
   <script type="module">
     // 公開プログラムのまとまり 1 つ分のページ（group/?id=<フォルダ名>）。
@@ -61,6 +72,10 @@
       if (group.subtitle) {
         $('subtitle').textContent = group.subtitle;
         $('subtitle').hidden = false;
+      }
+      if (group.image) {
+        $('visual-img').src = '../programs/' + group.image;
+        $('visual-img').classList.add('photo');
       }
       // ソース（"source": true のプログラムだけ）は、タイルを並べる前に読んでおく
       const sources = await Promise.all(group.programs.map(entry => loadSources('../', entry)));

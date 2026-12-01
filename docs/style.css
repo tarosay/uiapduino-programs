@@ -15,7 +15,8 @@ body {
   background: white;
   border-bottom: 1px solid #d3e0da;
 }
-.brand { display: flex; align-items: center; gap: .75rem; color: inherit; font-weight: bold; text-decoration: none; }
+.site-bar { flex-wrap: wrap; row-gap: .4rem; }
+.brand { display: flex; align-items: center; gap: .75rem; color: inherit; font-weight: bold; text-decoration: none; white-space: nowrap; }
 .brand img { width: 36px; height: 36px; }
 .site-bar nav a { color: #092f34; font-size: 14px; text-underline-offset: 4px; }
 /* トップページの下: 「はじめての書き込み」と「プログラム集のURLを受け取った方は…」を左右に並べる（見本の配置） */
@@ -247,4 +248,32 @@ button:disabled { background: #dae5df; color: #44564e; cursor: default; }
 .sk-number   { color: #005c5f; }
 .sk-constant { color: #005c5f; }
 footer { margin: auto; padding: 0 1.2rem 2rem; font-size: .9rem; color: #44564e; }
+
+/* 公開のまとまりのページ（group/）: トップページを参考にした見た目 */
+.visual img.photo { border-radius: 10px; object-fit: cover; aspect-ratio: 4 / 3; }
+.page-group .tiles { gap: 1rem; }
+.page-group .tiles > .program {
+  padding: 15px;
+  color: #092f34;
+  background: white;
+  border: 1px solid #bfd0cc;
+  border-radius: 12px;
+}
+.page-group .tiles > .program.selectable:hover { border-color: #7fa9a3; }
+.page-group .tiles > .program.selected { border-color: #007b7e; box-shadow: 0 0 0 2px #007b7e inset; }
+.page-group .tiles > .program h3 { font-family: "Segoe UI", "Yu Gothic UI", sans-serif; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.page-group .writer button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #092f34;
+  color: white;
+  font-weight: 650;
+}
+.page-group .writer button:hover:not(:disabled) { background: #007b7e; }
+.page-group .writer button:disabled { background: #dae5df; color: #44564e; }
+.page-group .src h3 { font-size: 16px; font-weight: 700; color: #092f34; }
+.page-group .src-wrap { border-color: #bfd0cc; }
+.page-group .howto { margin-top: 1.5rem; padding-top: 13px; border-top: 1px solid #bfd0cc; color: #092f34; }
+.page-group .howto summary { font-size: 16px; font-weight: 700; }
 [hidden] { display: none !important; }
