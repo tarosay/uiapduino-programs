@@ -276,4 +276,21 @@ footer { margin: auto; padding: 0 1.2rem 2rem; font-size: .9rem; color: #44564e;
 .page-group .src-wrap { border-color: #bfd0cc; }
 .page-group .howto { margin-top: 1.5rem; padding-top: 13px; border-top: 1px solid #bfd0cc; color: #092f34; }
 .page-group .howto summary { font-size: 16px; font-weight: 700; }
+
+/* パスワード付きのページ（open/）: 上の .page-group に加えて、パスワードの欄と QR コードの欄をカードの見た目にする */
+.page-open section {
+  margin: 0 0 1.5rem;
+  padding: 15px 20px;
+  color: #092f34;
+  background: white;
+  border: 1px solid #bfd0cc;
+  border-radius: 12px;
+}
+.page-open section h2 { font-family: "Segoe UI", "Yu Gothic UI", sans-serif; font-size: 20px; font-weight: 700; }
+.page-open #unlock button,
+.page-open #qr-copy { border: 0; border-radius: 6px; background: #092f34; color: white; font-weight: 650; }
+.page-open #unlock button:hover:not(:disabled),
+.page-open #qr-copy:hover { background: #007b7e; }
+.page-open #unlock button:disabled { background: #dae5df; color: #44564e; }
+.page-open #bundle { margin-bottom: 1.5rem; }
 [hidden] { display: none !important; }

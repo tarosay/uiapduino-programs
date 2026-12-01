@@ -11,12 +11,22 @@
   <link rel="icon" type="image/png" href="../icons/icon-192.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 </head>
-<body>
+<body class="page-group page-open">
+  <header class="site-bar">
+    <a class="brand" href="../"><img src="../icons/icon-192.png" alt="" width="36" height="36">UIAPduino プログラム集</a>
+    <nav><a href="../">UIAPduino プログラム集のトップへ</a></nav>
+  </header>
+  <div class="hero">
+    <div class="hero-inner">
+      <div>
+        <!-- 開く前は「プログラム集」。パスワードで開いたら、まとまりの見出しと小さな説明に差し替える -->
+        <h1 id="hero-title">プログラム集</h1>
+        <p id="hero-sub" class="lead" hidden></p>
+      </div>
+      <div class="visual" aria-hidden="true"><img src="../icons/icon-512.png" alt=""></div>
+    </div>
+  </div>
   <main>
-    <header class="page-head">
-      <a href="../">UIAPduino プログラム集のトップへ</a>
-    </header>
-    <h1>プログラム集</h1>
     <div id="env-slot"></div>
 
     <section id="gate">
@@ -30,10 +40,9 @@
       <p id="message" class="status" role="status" aria-live="polite"></p>
     </section>
 
-    <section id="bundle" hidden>
-      <h2 id="bundle-title">プログラム</h2>
+    <div id="bundle" hidden>
       <div id="programs"></div>
-    </section>
+    </div>
 
     <section id="qr" hidden>
       <h2>このページの QR コード</h2>
@@ -50,8 +59,11 @@
       <p id="qr-copy-status" class="status" role="status" aria-live="polite"></p>
     </section>
 
-    <p><a href="../">UIAPduino プログラム集のトップへ</a></p>
   </main>
+
+  <footer>
+    <a href="../">UIAPduino プログラム集のトップへ</a>
+  </footer>
 
   <script type="module">
     import { ID_PATTERN, BundleError, decryptBundle } from '../lib/bundle-crypto.js';
@@ -149,12 +161,11 @@
 
     function show(bundle, password) {
       $('gate').hidden = true;
-      if (bundle.title) $('bundle-title').textContent = bundle.title;
+      // 見出しと小さな説明は、上の濃い青緑の帯に出す
+      if (bundle.title) $('hero-title').textContent = bundle.title;
       if (bundle.subtitle) {
-        const sub = document.createElement('p');
-        sub.className = 'subtitle';
-        sub.textContent = bundle.subtitle;
-        $('bundle-title').after(sub);
+        $('hero-sub').textContent = bundle.subtitle;
+        $('hero-sub').hidden = false;
       }
       const box = $('programs');
       appendProgramTiles(box, bundle.programs.map(p => ({
