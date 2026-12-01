@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>UIAPduino プログラム集</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main>
+    <header class="page-head">
+      <a href="../">UIAPduino プログラム集のトップへ</a>
+    </header>
+    <h1>プログラム集</h1>
+    <div id="env-slot"></div>
+
+    <section id="gate">
+      <h2>パスワードを入力</h2>
+      <!-- 入力欄に name を付けない。スクリプトが動かずにフォームが送られても、パスワードが URL に載らないようにするため -->
+      <form id="unlock" action="#" autocomplete="off">
+        <label for="password">パスワード</label>
+        <input id="password" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="open" type="submit">開く</button>
+      </form>
+      <p id="message" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="bundle" hidden>
+      <h2 id="bundle-title">プログラム</h2>
+      <div id="programs"></div>
+    </section>
+
+    <section id="qr" hidden>
+      <h2>このページの QR コード</h2>
+      <div id="qr-image" class="qr"></div>
+      <div class="qr-link">
+        <code id="qr-url"></code>
+        <button id="qr-copy" type="button" aria-label="URL をコピー" title="URL をコピー">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+            <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path>
+          </svg>
+        </button>
+      </div>
+      <p id="qr-copy-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <p><a href="../">UIAPduino プログラム集のトップへ</a></p>
+  </main>
+
+  <script type="module">
+    import { ID_PATTERN, BundleError, decryptBundle } from '../lib/bundle-crypto.js';
+    import { createHowTo } from '../lib/program-card.js';
+    import { appendProgramTiles } from '../lib/program-tiles.js';
+    import { showEnvWarning } from '../lib/env-check.js';
+    import { createQrSvg } from '../lib/qrcode.js';
+
+    // 見出し「プログラム集」の下に出す
+    showEnvWarning(document.getElementById('env-slot'));
+
+    const $ = id => document.getElementById(id);
+    const id = new URLSearchParams(location.search).get('id') || '';
+    const validId = ID_PATTERN.test(id);
+    let opened = false;
+
+    // URL の #password=… を読む。# の後ろはサーバーへ送られない。
+    // URLSearchParams は「+」を空白に変えるので使わず、decodeURIComponent で読む。
+    function takePasswordFromHash() {
+      const hash = location.hash.replace(/^#/, '');
+      if (!hash) return '';
+      let password = '';
+      for (const part of hash.split('&')) {
+        if (!part.startsWith('password=')) continue;
+        try { password = decodeURIComponent(part.slice('password='.length)); } catch { password = ''; }
+        break;
+      }
+      // 読んだら、アドレス欄から # の後ろを消す
+      history.replaceState(null, '', location.pathname + location.search);
+      return password;
+    }
+
+    function say(text, kind) {
+      $('message').textContent = text;
+      $('message').className = 'status' + (kind ? ' ' + kind : '');
+    }
+
+    const URL_PROBLEM = 'このURLのプログラムは見つかりません。受け取ったURLをもう一度確かめてください。';
+
+    // 暗号化したデータは先に読んでおく（中身はパスワードが無いと読めない）
+    const filePromise = !validId ? Promise.resolve(null) :
+      fetch('data/' + id + '.json', { cache: 'no-cache' })
+        .then(res => res.ok ? res.json() : null)
+        .catch(() => null);
+
+    filePromise.then(file => { if (!file && !opened) say(URL_PROBLEM, 'err'); });
+
+    $('unlock').addEventListener('submit', event => {
+      event.preventDefault();
+      const input = $('password');
+      const password = input.value;
+      input.value = '';
+      tryOpen(password);
+    });
+
+    let busy = false;
+    async function tryOpen(password) {
+      if (opened || busy || !password) return;
+      busy = true;
+      const input = $('password');
+      $('open').disabled = true;
+      input.disabled = true;
+      say('確かめています…');
+      try {
+        const file = await filePromise;
+        if (!file) { say(URL_PROBLEM, 'err'); return; }
+        let bundle;
+        try {
+          bundle = await decryptBundle(file, password, id);
+        } catch (e) {
+          if (e instanceof BundleError && e.code === 'decrypt') {
+            // AES-GCM では「パスワード違い」と「データの書き換え」を区別できない
+            say('パスワードが違います。もう一度入力してください。正しいパスワードでも開けないときは、URLとパスワードを配った人に知らせてください。', 'err');
+          } else if (e instanceof BundleError && e.code === 'format') {
+            say(URL_PROBLEM, 'err');
+          } else {
+            say('データが壊れているため開けません。URLとパスワードを配った人に知らせてください。', 'err');
+          }
+          return;
+        }
+        opened = true;
+        show(bundle, password);
+      } finally {
+        busy = false;
+        if (!opened) {
+          $('open').disabled = false;
+          input.disabled = false;
+          input.focus();
+        }
+      }
+    }
+
+    // URL にパスワードが付いていれば、入力を待たずに開く
+    tryOpen(takePasswordFromHash());
+
+    function show(bundle, password) {
+      $('gate').hidden = true;
+      if (bundle.title) $('bundle-title').textContent = bundle.title;
+      const box = $('programs');
+      appendProgramTiles(box, bundle.programs.map(p => ({
+        entry: p, program: { name: p.name, board: p.board, bytes: p.bytes }, sources: p.sources,
+      })));
+      box.append(createHowTo());
+      $('bundle').hidden = false;
+      showQr(password);
+    }
+
+    // このページへのリンク（#password= 付き）の QR コード
+    function showQr(password) {
+      const link = location.origin + location.pathname + '?id=' + encodeURIComponent(id) +
+        '#password=' + encodeURIComponent(password);
+      try {
+        $('qr-image').replaceChildren(createQrSvg(link, 'このページを開く QR コード'));
+        $('qr').hidden = false;
+      } catch {
+        // 長すぎて QR コードにできないときは出さない
+        return;
+      }
+      $('qr-url').textContent = link;
+      $('qr-copy').addEventListener('click', async () => {
+        const status = $('qr-copy-status');
+        try {
+          await navigator.clipboard.writeText(link);
+          status.textContent = 'コピーしました';
+          status.className = 'status ok';
+        } catch {
+          // クリップボードに書けないときは、URL を選んだ状態にして手でコピーしてもらう
+          getSelection().selectAllChildren($('qr-url'));
+          status.textContent = 'コピーできませんでした。選んだ URL を Ctrl+C でコピーしてください。';
+          status.className = 'status err';
+        }
+      });
+    }
+  </script>
+</body>
+</html>

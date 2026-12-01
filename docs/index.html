@@ -16,7 +16,7 @@
       <p id="list-status" role="status">読み込んでいます…</p>
     </div>
 
-    <p>授業用のURLを受け取った方は、そのURLを開いてください。</p>
+    <p>プログラム集のURLを受け取った方は、そのURLを開いてください。</p>
   </main>
 
   <footer>
@@ -25,9 +25,7 @@
   </footer>
 
   <script type="module">
-    import { findBoard } from './lib/boards.js';
-    import { sha256Hex } from './lib/bundle-crypto.js';
-    import { createProgramCard, createHowTo } from './lib/program-card.js';
+    import { loadGroups } from './lib/public-programs.js';
     import { showEnvWarning } from './lib/env-check.js';
 
     // 見出しの下に出す
@@ -36,73 +34,53 @@
     const box = document.getElementById('groups');
     const listStatus = document.getElementById('list-status');
 
-    function isText(v) { return typeof v === 'string' && v.trim() !== ''; }
-
-    function el(tag, text) {
+    function el(tag, className, text) {
       const e = document.createElement(tag);
+      if (className) e.className = className;
       if (text !== undefined) e.textContent = text;
       return e;
     }
 
-    // 公開プログラムの bin を読み、一覧に書いた大きさ・SHA-256 と合うときだけ書き込めるようにする
-    async function loadBin(entry) {
-      const board = findBoard(entry.board);
-      if (!board) throw new Error('対象ボードがこのサイトに登録されていないため、書き込めません。');
-      if (typeof entry.bin !== 'string' || !/^[A-Za-z0-9._-]+\.bin$/.test(entry.bin)) {
-        throw new Error('プログラムのファイル名が正しくないため、書き込めません。');
-      }
-      const res = await fetch('programs/' + entry.bin, { cache: 'no-cache' }).catch(() => null);
-      if (!res || !res.ok) throw new Error('プログラムのファイルを読み込めませんでした。');
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      if (bytes.length === 0 || bytes.length > board.flashSize || bytes.length !== entry.size
-          || (await sha256Hex(bytes)) !== entry.sha256) {
-        throw new Error('プログラムのファイルが一覧の記録と合わないため、書き込めません。');
-      }
-      return { name: entry.name, board: entry.board, bytes };
+    // URL の #<フォルダ名> のタイルまでスクロールし、枠の色を変えて分かるようにする。
+    // タイルはスクリプトで後から作るので、ブラウザの「# の位置へ飛ぶ」が効かない。ここで飛ばす。
+    function jumpToHash() {
+      let name = '';
+      try { name = decodeURIComponent(location.hash.replace(/^#/, '')); } catch { name = ''; }
+      for (const t of box.querySelectorAll('.group-tile.targeted')) t.classList.remove('targeted');
+      if (!name) return;
+      const tile = [...box.querySelectorAll('.group-tile')].find(t => t.id === name);
+      if (!tile) return;
+      tile.classList.add('targeted');
+      tile.scrollIntoView({ block: 'center' });
     }
 
     async function main() {
-      // programs/index.json は tools/build.mjs が書く。
-      // sketches/ に置いたフォルダ 1 つが groups の 1 件で、title を見出しにしてまとめて出す。
+      // 見出しごとにタイルを 1 つ並べる。押すと、そのまとまりのページ（group/?id=<フォルダ名>）が開く
       let groups;
       try {
-        const res = await fetch('programs/index.json', { cache: 'no-cache' });
-        if (!res.ok) throw new Error(String(res.status));
-        const data = await res.json();
-        if (!data || data.version !== 2 || !Array.isArray(data.groups)) throw new Error('format');
-        groups = data.groups;
+        groups = await loadGroups('');
       } catch (e) {
         listStatus.textContent = 'プログラムの一覧を読み込めませんでした。時間をおいて開き直してください。';
         listStatus.className = 'err';
         return;
       }
-
-      const shown = groups
-        .filter(g => g && isText(g.title) && Array.isArray(g.programs))
-        .map(g => ({ title: g.title, programs: g.programs.filter(p => p && isText(p.name)) }))
-        .filter(g => g.programs.length > 0);
-      if (shown.length === 0) {
+      if (groups.length === 0) {
         listStatus.textContent = '現在、準備中です。';
         return;
       }
 
       listStatus.remove();
-      for (const group of shown) {
-        const section = el('section');
-        section.append(el('h2', group.title));
-        for (const entry of group.programs) {
-          const card = createProgramCard(entry, undefined, '確認しています…');
-          section.append(card);
-          loadBin(entry).then(
-            program => card.setProgram(program),
-            e => card.setProgram(null, e.message),
-          );
-        }
-        box.append(section);
+      const tiles = el('div', 'group-tiles');
+      for (const g of groups) {
+        const a = el('a', 'group-tile');
+        a.id = g.folder;
+        a.href = 'group/?id=' + encodeURIComponent(g.folder);
+        a.append(el('h2', '', g.title), el('p', 'count', `${g.programs.length} 本`));
+        tiles.append(a);
       }
-      const howto = el('section');
-      howto.append(createHowTo());
-      box.append(howto);
+      box.append(tiles);
+      jumpToHash();
+      window.addEventListener('hashchange', jumpToHash);
     }
 
     main();

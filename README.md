@@ -22,7 +22,7 @@
 
 ## プログラムの配布方法
 
-- **一般公開** — トップページに、見出しごとにまとめて並びます。選んで書き込めます。
+- **一般公開** — トップページに、見出しごとのタイルが並びます。タイルを押すと、そのまとまりのページでプログラムを選んで書き込めます。トップページの URL に `#<フォルダ名>` を付けると、そのタイルまでスクロールします。
 - **パスワード付き** — 専用 URL とパスワードを受け取った人が利用できます。見出し・プログラム名・説明・対象ボード・`.bin` などをまとめて管理者の PC で暗号化し（PBKDF2-HMAC-SHA-256 と AES-256-GCM）、利用者のブラウザで復号します。公開リポジトリに置くのは暗号化済みのデータだけです。1 つの専用 URL で複数のプログラムを配れます。
 
 管理者は、`.ino` と設定の `.json` をリポジトリの `sketches/`（コミットしないフォルダ）に置き、`tools/build.mjs` を実行します。ビルドからサイトへの登録・暗号化までを、このツールが行います。
@@ -32,18 +32,26 @@
 
 ```
 docs/                         ← GitHub Pages で公開する部分（main ブランチの /docs）
-  index.html                  ← トップ（公開プログラムの一覧）
-  lesson/index.html           ← 限定教材のページ（専用 URL: lesson/?id=<ID>）
-  lesson/data/<ID>.json       ← 暗号化した限定教材（tools/build.mjs が作る）
+  index.html                  ← トップ（公開プログラムの見出しのタイル。#<フォルダ名> でそのタイルへ飛ぶ）
+  group/index.html            ← 公開プログラムのまとまり 1 つ分のページ（group/?id=<フォルダ名>）
+  open/index.html             ← パスワード付きのプログラムのページ（専用 URL: open/?id=<ID>）
+  open/data/<ID>.json         ← 暗号化したパスワード付きのプログラム（tools/build.mjs が作る）
   programs/index.json         ← 公開プログラムの一覧（tools/build.mjs が更新する）
   programs/<sketch>.bin       ← 公開プログラム
+  programs/<sketch>.src.json  ← 公開プログラムのソース（"source": true のときだけ）
   style.css
   lib/
     boards.js                 ← 対象ボードの一覧（ビルドに使うボード、書き込みモードの USB の番号など）
-    bundle-crypto.js          ← 限定教材の暗号化・復号（ブラウザとツールで共通）
+    bundle-crypto.js          ← パスワード付きのプログラムの暗号化・復号（ブラウザとツールで共通）
     writer.js                 ← 書き込みボタン（キャンセル・失敗・完了の区別、二重実行の防止）
     env-check.js              ← 書き込めない環境の判定と注意書き
     program-card.js           ← プログラム 1 本分の表示
+    program-tiles.js          ← プログラムのタイルとスケッチソースの欄（open/ と group/ で共通）
+    public-programs.js        ← 公開プログラムの一覧（programs/index.json）と bin を読む
+    qrcode.js                 ← QR コードを作る（パスワードで開いたページに、そのページへのリンクを出す）
+    source-viewer.js          ← スケッチソースの表示（タブ・表示／非表示・コピー・ZIP ダウンロード。選んだタイルのソースに切り替える）
+    highlight.js              ← ソースの色付け（C/C++ を部品に分ける）
+    zip.js                    ← ZIP を作る（圧縮しない形式）
     flasher/
       rv003usb_webflasher.js  ← rv003usb ブートローダへの書き込み（第三者のコード。MIT）
 tools/
@@ -63,6 +71,6 @@ ADMIN.md                      ← 管理者向けの手順
 
 本サイトの表示・書き込み機能のために本プロジェクトで作成したコードには、[MIT License](./LICENSE) を適用します。
 
-配布する UIAPduino 用プログラム（`.bin` およびその暗号化ファイル）は、サイト本体の MIT License の対象外です。パスワード付きのプログラムの利用条件は、パスワードを配る先生が伝えます。第三者のコードや素材には、それぞれのライセンスが適用されます。
+配布する UIAPduino 用プログラム（`.bin` およびその暗号化ファイル）は、サイト本体の MIT License の対象外です。パスワード付きのプログラムの利用条件は、パスワードを配る人が伝えます。第三者のコードや素材には、それぞれのライセンスが適用されます。
 
 `docs/lib/flasher/rv003usb_webflasher.js` は第三者のコードで、ファイルの先頭に書かれた MIT License（著作権者: Wong Cho Ching、CNLohr ほか）が適用されます。

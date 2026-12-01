@@ -5,8 +5,9 @@ body {
   color: #193a32;
   font: 16px/1.7 system-ui, sans-serif;
 }
-main { max-width: 48rem; margin: auto; padding: 2.5rem 1.2rem; }
+main { margin: auto; padding: 2.5rem 1.2rem; }
 h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.3; margin: 0 0 .8rem; }
+.page-head { margin: -1.2rem 0 .8rem; font-size: .95rem; }
 h2 { margin: 0 0 .6rem; font-size: 1.3rem; }
 h3 { margin: 0 0 .4rem; font-size: 1.15rem; }
 p { margin: .6rem 0; }
@@ -55,5 +56,111 @@ button:disabled { background: #dae5df; color: #44564e; cursor: default; }
 .howto { margin-top: 1rem; }
 .howto summary { cursor: pointer; font-weight: bold; }
 .howto ol { padding-left: 1.4rem; }
-footer { max-width: 48rem; margin: auto; padding: 0 1.2rem 2rem; font-size: .9rem; color: #44564e; }
+.qr svg { display: block; width: min(16rem, 100%); height: auto; }
+.qr-link { display: flex; gap: .5rem; align-items: flex-start; margin-top: .8rem; }
+.qr-link code {
+  flex: 1;
+  min-width: 0;
+  padding: .55rem .85rem;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  background: #f3f7f5;
+  border: 1px solid #d3e0da;
+  border-radius: .4rem;
+}
+.qr-link button { flex: none; display: flex; padding: .55rem; }
+/* トップページ: 見出し（まとまり）ごとのタイル。押すとまとまりのページが開く */
+.group-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.group-tile {
+  display: block;
+  padding: 1.2rem 1.4rem;
+  color: inherit;
+  text-decoration: none;
+  background: white;
+  border: 2px solid #d3e0da;
+  border-top: 4px solid #267763;
+  border-radius: .5rem;
+  scroll-margin: 1rem;
+}
+.group-tile:hover { border-color: #8fb3a6; border-top-color: #267763; }
+.group-tile:focus-visible { outline: 3px solid #146754; outline-offset: 2px; }
+.group-tile h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
+.group-tile .count { margin: 0; color: #44564e; font-size: .9rem; }
+.group-tile.targeted { border-color: #267763; box-shadow: 0 0 0 2px #267763 inset; }
+
+/* プログラムをタイルにして並べる（パスワード付きのページ・まとまりのページ） */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1rem; }
+.tiles > .program {
+  margin: 0;
+  padding: 1rem;
+  border: 2px solid #d3e0da;
+  border-radius: .5rem;
+}
+.tiles > .program.selectable { cursor: pointer; }
+.tiles > .program.selectable:hover { border-color: #8fb3a6; }
+.tiles > .program.selected { border-color: #267763; box-shadow: 0 0 0 2px #267763 inset; }
+.tiles > .program:focus-visible { outline: 3px solid #146754; outline-offset: 2px; }
+
+/* スケッチソース（欄のまわりはこのサイトの緑系、文字の色は Arduino IDE 2 の明るい配色） */
+.src { margin-top: 1.5rem; }
+.src-wrap { border: 1px solid #d3e0da; border-radius: 6px; overflow: hidden; }
+.src-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 .5rem;
+  padding: 0 8px;
+  background: #f3f7f5;
+  border-bottom: 1px solid #d3e0da;
+}
+.src-tabs { display: flex; flex: 1 1 12rem; min-width: 0; overflow-x: auto; }
+.src-tabs, .src-code { scrollbar-width: thin; scrollbar-color: #b9cdc5 #f3f7f5; }
+.src-tab {
+  padding: 8px 16px;
+  font-size: .8rem;
+  color: #5b736a;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  white-space: nowrap;
+  transition: color .15s, border-color .15s;
+}
+.src-tab:hover { color: #193a32; }
+.src-tab.active { color: #146754; background: white; border-bottom-color: #267763; }
+.src-actions { display: flex; flex: none; gap: 6px; padding: 4px 0; margin-left: auto; }
+.src-btn {
+  padding: 4px 10px;
+  font-size: .75rem;
+  color: #146754;
+  background: white;
+  border: 1px solid #b9cdc5;
+  border-radius: 4px;
+  transition: background .15s;
+}
+.src-btn:hover { background: #e6efeb; }
+.src-code {
+  margin: 0;
+  padding: 16px;
+  max-height: 460px;
+  overflow: auto;
+  background: white;
+}
+.src-code code {
+  font-family: Consolas, 'Cascadia Code', 'Courier New', monospace;
+  font-size: .82rem;
+  line-height: 1.6;
+  white-space: pre;
+  color: #434f54;
+}
+.sk-comment  { color: #95a5a6cc; font-style: italic; }
+.sk-keyword  { color: #00979d; }
+.sk-char     { color: #00979d; }
+.sk-control  { color: #728e00; }
+.sk-preproc  { color: #728e00; }
+.sk-func     { color: #d35400; }
+.sk-string   { color: #005c5f; }
+.sk-number   { color: #005c5f; }
+.sk-constant { color: #005c5f; }
+footer { margin: auto; padding: 0 1.2rem 2rem; font-size: .9rem; color: #44564e; }
 [hidden] { display: none !important; }

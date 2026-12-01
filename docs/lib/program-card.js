@@ -4,6 +4,7 @@
 
 import { findBoard } from './boards.js';
 import { createWriteControl } from './writer.js';
+import { httpUrl } from './bundle-crypto.js';
 
 function el(tag, className, text) {
   const e = document.createElement(tag);
@@ -13,8 +14,9 @@ function el(tag, className, text) {
 }
 
 /**
- * @param {{name:string, description?:string, info?:[string,string][], board:string}} entry 表示する内容
- *   info は .json に書いた「見出しと中身の組」を、書いた順に並べたもの
+ * @param {{name:string, description?:string, info?:([string,string]|[string,string,string])[], board:string}} entry 表示する内容
+ *   info は .json に書いた「見出しと中身の組」を、書いた順に並べたもの。
+ *   3 つ目に URL があるときは、中身の文字をその URL へのリンクにする
  * @param {{name:string, board:string, bytes:Uint8Array}|null} program 書き込むもの（まだ無いときは null）
  * @param {string} [unavailableMessage]
  */
@@ -24,7 +26,21 @@ export function createProgramCard(entry, program, unavailableMessage) {
 
   if (Array.isArray(entry.info) && entry.info.length) {
     const info = el('dl', 'info');
-    for (const [label, value] of entry.info) info.append(el('dt', '', label), el('dd', '', value));
+    for (const [label, value, url] of entry.info) {
+      const dd = el('dd');
+      const href = url === undefined ? null : httpUrl(url);
+      if (href) {
+        // 別のタブで開く。開いた先に、このページの URL（#password= を含むことがある）を渡さない
+        const a = el('a', '', value);
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        dd.append(a);
+      } else {
+        dd.textContent = value;
+      }
+      info.append(el('dt', '', label), dd);
+    }
     card.append(info);
   }
   if (typeof entry.description === 'string' && entry.description.trim() !== '') {

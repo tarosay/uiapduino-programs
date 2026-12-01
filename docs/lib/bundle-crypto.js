@@ -1,6 +1,6 @@
 // 限定教材の暗号化と復号。
 //
-// ブラウザ（lesson/index.html）と Node.js（tools/build.mjs）の両方から読む。
+// ブラウザ（open/index.html）と Node.js（tools/build.mjs）の両方から読む。
 // どちらも Web Crypto（globalThis.crypto.subtle）だけを使うので、暗号化と復号が同じ処理になる。
 //
 // ── 方式 ───────────────────────────────────────────────────────────────
@@ -8,7 +8,7 @@
 //   暗号: AES-256-GCM（IV 12 バイト、認証タグ 128 ビット）
 //   salt と IV は暗号化のたびに新しく乱数で作る。
 //
-//   暗号化する中身（平文）は、見出し・プログラムの名前・説明・info・対象ボード・bin をまとめた JSON。
+//   暗号化する中身（平文）は、見出し・プログラムの名前・説明・info・対象ボード・bin・ソース（見せるときだけ）をまとめた JSON。
 //   ファイルに平文で残るのは、形式・ID・鍵の作り方（反復回数と salt）・IV だけ。
 //   これらは AES-GCM の追加認証データ（AAD）に入れてあるので、1 文字でも書き換えると復号に失敗する。
 //   ID も AAD に入るので、別の ID のファイルと差し替えても開けない。
@@ -140,19 +140,61 @@ function isNonEmptyString(v, max) {
 }
 
 const MAX_INFO = 50;
+const MAX_SOURCES = 100;
+const MAX_SOURCE_CHARS = 1000000;
+/** ソースのファイル名（スケッチのフォルダからの相対パス。区切りは /） */
+export const SOURCE_NAME = /^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*\.(ino|h|hpp|c|cpp)$/;
+
+/**
+ * ソース（[{name, text}]。先頭はメインの .ino）を確かめる。無いときは undefined を返す。
+ */
+export function checkSources(sources, at) {
+  if (sources === undefined) return undefined;
+  if (!Array.isArray(sources) || sources.length === 0 || sources.length > MAX_SOURCES) {
+    throw new BundleError('content', `${at}.sources の形が違います`);
+  }
+  const names = new Set();
+  const out = sources.map((s, j) => {
+    if (!s || typeof s !== 'object' || typeof s.name !== 'string' || !SOURCE_NAME.test(s.name)
+      || s.name.split('/').some(seg => seg === '.' || seg === '..')
+      || typeof s.text !== 'string' || s.text.length > MAX_SOURCE_CHARS || names.has(s.name)) {
+      throw new BundleError('content', `${at}.sources の ${j + 1} 番目の形が違います`);
+    }
+    names.add(s.name);
+    return { name: s.name, text: s.text };
+  });
+  if (out[0].name.includes('/') || !out[0].name.endsWith('.ino')) {
+    throw new BundleError('content', `${at}.sources の先頭がメインの .ino ではありません`);
+  }
+  return out;
+}
+
+/** http: か https: の URL なら、その URL（文字列）を返す。違うときは null */
+export function httpUrl(v) {
+  if (typeof v !== 'string' || v.length > 2000) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * info（見出しと中身の組）を確かめる。書いた順を保つため、[見出し, 中身] の配列で持つ。
+ * リンクにするときは [見出し, 出す文字, URL] の 3 つ組にする。
  * 無いときは空の配列を返す。
  */
 export function checkInfo(info, at) {
   if (info === undefined) return [];
   if (!Array.isArray(info) || info.length > MAX_INFO) throw new BundleError('content', `${at}.info の形が違います`);
   return info.map((pair, j) => {
-    if (!Array.isArray(pair) || pair.length !== 2 || !isNonEmptyString(pair[0], 100) || !isNonEmptyString(pair[1], 1000)) {
+    if (!Array.isArray(pair) || (pair.length !== 2 && pair.length !== 3)
+      || !isNonEmptyString(pair[0], 100) || !isNonEmptyString(pair[1], 1000)
+      || (pair.length === 3 && httpUrl(pair[2]) === null)) {
       throw new BundleError('content', `${at}.info の ${j + 1} 番目の形が違います`);
     }
-    return [pair[0], pair[1]];
+    return pair.length === 3 ? [pair[0], pair[1], pair[2]] : [pair[0], pair[1]];
   });
 }
 
@@ -186,9 +228,10 @@ async function checkPayload(payload) {
     if (bytes.length !== p.size || (await sha256Hex(bytes)) !== p.sha256) {
       throw new BundleError('content', `${at}.bin の照合に失敗しました`);
     }
+    const sources = checkSources(p.sources, at);
     programs.push({
       name: p.name, description: p.description, info,
-      board: p.board, bytes, size: p.size, sha256: p.sha256,
+      board: p.board, bytes, size: p.size, sha256: p.sha256, sources,
     });
   }
   return { title: payload.title, programs };
@@ -196,10 +239,10 @@ async function checkPayload(payload) {
 
 /**
  * 限定教材を暗号化する（管理者の PC で tools/build.mjs から使う）。
- * @param {{title:string, programs:{name,description?,info?,board,bytes:Uint8Array}[]}} bundle
+ * @param {{title:string, programs:{name,description?,info?,board,bytes:Uint8Array,sources?:{name,text}[]}[]}} bundle
  * @param {string} password
  * @param {string} id
- * @returns {Promise<object>} lesson/data/<id>.json に書く内容
+ * @returns {Promise<object>} open/data/<id>.json に書く内容
  */
 export async function encryptBundle(bundle, password, id, iterations = PBKDF2_ITERATIONS) {
   if (!ID_PATTERN.test(id)) throw new BundleError('format', 'ID の形が違います');
@@ -214,6 +257,7 @@ export async function encryptBundle(bundle, password, id, iterations = PBKDF2_IT
     Object.assign(q, {
       board: p.board, size: p.bytes.length, sha256: await sha256Hex(p.bytes), bin: bytesToBase64(p.bytes),
     });
+    if (p.sources) q.sources = p.sources;
     payload.programs.push(q);
   }
   await checkPayload(payload);
@@ -239,7 +283,7 @@ export async function encryptBundle(bundle, password, id, iterations = PBKDF2_IT
 /**
  * 限定教材を復号する。正しく開けて中身の確認が全部通ったときだけ値を返し、
  * それ以外は BundleError を投げる。
- * @returns {Promise<{title:string, programs:{name,description?,info:[string,string][],board,bytes:Uint8Array,size,sha256}[]}>}
+ * @returns {Promise<{title:string, programs:{name,description?,info:[string,string][],board,bytes:Uint8Array,size,sha256,sources?:{name,text}[]}[]}>}
  */
 export async function decryptBundle(file, password, expectedId) {
   const h = file;

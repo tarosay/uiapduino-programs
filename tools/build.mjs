@@ -2,19 +2,24 @@
 //
 // sketches/ に置いたフォルダを、ビルドしてサイトに載せる（管理者の PC で使う）。
 //
+//   node tools/build.mjs                         sketches/ にあるフォルダを全部、1 つずつ処理する
 //   node tools/build.mjs <フォルダ名>            例: node tools/build.mjs example-class
 //   node tools/build.mjs sketches/<フォルダ名>
+//
+// あるフォルダが止まっても、ほかのフォルダは続ける。最後に、止まったフォルダとその場所をまとめて出す。
 //
 // 置き方と .json の書き方は ADMIN.md を参照。処理の順番:
 //
 //   1. .json を読んで確かめる（ここで止まったときは、何も動かさない）
 //   2. フォルダを、リポジトリの外（既定は D:\work\uiapduino-sketches\）へ移動する
+//      エクスプローラーがフォルダをつかんでいて動かせないときは、そのフォルダか sketches/ を開いている
+//      エクスプローラーのウィンドウを閉じて、やり直す
 //      移動先に同じ名前のフォルダがあるとき:
 //        ・移動先のファイルがすべて移動元にもある … 上書きする
 //        ・移動先にだけあるファイルがある        … 止めて、その一覧を出す（このツールが作る URL.txt は除く）
 //   3. programs の .ino を arduino-cli でビルドし、.bin が Flash に収まるかを確かめる
 //   4. type が public  … docs/programs/ に .bin を置き、トップページの一覧（index.json）に登録する
-//      type が private … 暗号化して docs/lesson/data/<ID>.json を作り、専用 URL を移動先の URL.txt に書く
+//      type が private … 暗号化して docs/open/data/<ID>.json を作り、専用 URL を移動先の URL.txt に書く
 //
 // コミットはしない。docs/ の変更は、確かめてからコミットする。
 //
@@ -29,7 +34,7 @@ import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { findBoard } from '../docs/lib/boards.js';
 import {
-  encryptBundle, decryptBundle, deriveBundleId, sha256Hex, checkInfo, MIN_PASSWORD_LENGTH,
+  encryptBundle, decryptBundle, deriveBundleId, sha256Hex, checkInfo, httpUrl, MIN_PASSWORD_LENGTH, SOURCE_NAME,
 } from '../docs/lib/bundle-crypto.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,26 +42,28 @@ const sketchesDir = path.join(root, 'sketches');
 const workDir = path.resolve(process.env.UIAPDUINO_SKETCHES_DIR || 'D:\\work\\uiapduino-sketches');
 const programsDir = path.join(root, 'docs', 'programs');
 const indexPath = path.join(programsDir, 'index.json');
-const lessonDir = path.join(root, 'docs', 'lesson', 'data');
-const LESSON_URL = 'https://tarosay.github.io/uiapduino-programs/lesson/';
+const openDir = path.join(root, 'docs', 'open', 'data');
+const OPEN_URL = 'https://tarosay.github.io/uiapduino-programs/open/';
 const URL_FILE = 'URL.txt';
 
 const DEFAULT_BOARD = 'uiapduino-ch32v003';
 const MAX_PROGRAMS = 50;
-// 公開: .bin はサイトに <sketch>.bin で置くので、URL に使える文字だけ
-const PUBLIC_SKETCH = /^[a-z0-9][a-z0-9-]{0,63}$/;
-// 非公開: .bin は暗号化の中に入るので、Arduino のスケッチ名として使える文字なら何でもよい
-const PRIVATE_SKETCH = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/;
+// sketch（.ino のフォルダ名）に使える文字。Arduino のスケッチ名に使える文字で、URL にもそのまま使える。
+// 公開では .bin をサイトに <sketch>.bin で置く。非公開では .bin は暗号化の中に入る。
+const SKETCH = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/;
 const OPTIONS = /^[a-z0-9_]+=[A-Za-z0-9_.-]+(,[a-z0-9_]+=[A-Za-z0-9_.-]+)*$/;
 const TOP_KEYS = ['type', 'password', 'title', 'programs'];
-const PROGRAM_KEYS = ['sketch', 'name', 'description', 'board', 'options', 'info'];
+const PROGRAM_KEYS = ['sketch', 'name', 'description', 'board', 'options', 'info', 'source'];
+// "source": true のとき、暗号化の中に入れるソースの拡張子
+const SOURCE_EXT = /\.(ino|h|hpp|c|cpp)$/;
 
-let movedTo = null;   // 移動が済んだら、止まったときにどこにあるかを知らせる
+let movedTo = null;   // 移動が済んだら、止まったときにどこにあるかを知らせる（フォルダごとに戻す）
+
+/** そのフォルダの処理を止める。ほかのフォルダは続ける（main が受け止める） */
+class BuildStop extends Error {}
 
 function fail(msg) {
-  console.error('エラー: ' + msg);
-  if (movedTo) console.error(`フォルダは ${movedTo} に移動済みです。直したら sketches/ に戻して、もう一度実行してください。`);
-  process.exit(1);
+  throw new BuildStop(msg);
 }
 
 function isText(v, max) {
@@ -171,12 +178,12 @@ function readDefinition(src, folder) {
       if (!PROGRAM_KEYS.includes(k)) fail(`${at}に知らない項目「${k}」があります（書ける項目: ${PROGRAM_KEYS.join(', ')}）`);
     }
     if (typeof p.sketch !== 'string' || p.sketch === '') fail(`${at}に sketch（.ino のフォルダ名）を書いてください`);
-    if (isPublic && !PUBLIC_SKETCH.test(p.sketch)) {
-      fail(`${at}の sketch「${p.sketch}」: 公開のプログラムは .bin をこの名前でサイトに置くので、英小文字・数字・ハイフンだけにしてください（例: led-blink）`);
+    if (!SKETCH.test(p.sketch)) {
+      fail(`${at}の sketch「${p.sketch}」: 英数字と _ . - だけにしてください（先頭は英数字）`);
     }
-    if (!isPublic && !PRIVATE_SKETCH.test(p.sketch)) fail(`${at}の sketch「${p.sketch}」は .ino のフォルダ名として使えません`);
-    if (seen.has(p.sketch)) fail(`sketch「${p.sketch}」が 2 回書いてあります`);
-    seen.add(p.sketch);
+    // 大文字と小文字だけが違う名前も同じとみなす（Windows では同じフォルダ・同じ .bin になるため）
+    if (seen.has(p.sketch.toLowerCase())) fail(`sketch「${p.sketch}」が 2 回書いてあります（大文字と小文字の違いは区別しません）`);
+    seen.add(p.sketch.toLowerCase());
     const ino = path.join(src, p.sketch, p.sketch + '.ino');
     if (!fs.existsSync(ino)) fail(`${at}: ${path.join(p.sketch, p.sketch + '.ino')} がありません`);
 
@@ -197,12 +204,26 @@ function readDefinition(src, folder) {
       if (!p.info || typeof p.info !== 'object' || Array.isArray(p.info)) fail(`${at}の info は { "見出し": "中身" } の形で書いてください`);
       const keys = order.get(p.info);
       if (new Set(keys).size !== keys.length) fail(`${at}の info に、同じ見出しが 2 回書いてあります`);
-      try { info = checkInfo(keys.map(k => [k, p.info[k]]), at); }
-      catch { fail(`${at}の info は、見出しも中身も空でない文字で書いてください`); }
+      // 中身は文字か、リンクにするときは { "text": 出す文字, "url": URL }
+      const pairs = keys.map(k => {
+        const v = p.info[k];
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+          const extra = Object.keys(v).filter(x => x !== 'text' && x !== 'url');
+          if (extra.length) fail(`${at}の info「${k}」に知らない項目「${extra[0]}」があります（書ける項目: text, url）`);
+          if (!isText(v.text, 1000)) fail(`${at}の info「${k}」の text（出す文字）を書いてください`);
+          if (!httpUrl(v.url)) fail(`${at}の info「${k}」の url は https:// か http:// で始まる URL にしてください`);
+          return [k, v.text, v.url];
+        }
+        return [k, v];
+      });
+      try { info = checkInfo(pairs, at); }
+      catch { fail(`${at}の info は、見出しも中身も空でない文字で書いてください（リンクにするときは { "text": …, "url": … }）`); }
     }
+    if (p.source !== undefined && typeof p.source !== 'boolean') fail(`${at}の source は true か false で書いてください`);
     return {
       sketch: p.sketch, name: p.name, description, info, boardId, board,
       fqbn: board.fqbn + (p.options ? ':' + p.options : ''),
+      source: p.source === true,
     };
   });
   return { isPublic, password: def.password, title: def.title, programs };
@@ -214,13 +235,13 @@ function readIndex() {
   return index;
 }
 
-/** 公開: ほかのフォルダが同じ名前の .bin を使っていたら止める（サイトでは同じファイルになるため） */
+/** 公開: ほかのフォルダが同じ名前の .bin を使っていたら止める（サイトでは同じファイルになるため。大文字と小文字の違いは区別しない） */
 function checkPublicNames(folder, programs) {
   const index = readIndex();
   for (const g of index.groups) {
     if (g.folder === folder) continue;
     for (const q of g.programs) {
-      if (programs.some(p => p.sketch === q.sketch)) {
+      if (programs.some(p => p.sketch.toLowerCase() === q.sketch.toLowerCase())) {
         fail(`sketch「${q.sketch}」は、ほかのフォルダ「${g.folder}」（${g.title}）ですでに使われています。別の名前にしてください`);
       }
     }
@@ -238,9 +259,65 @@ function listEntries(dir, base = dir, out = []) {
   return out;
 }
 
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/**
+ * src か、その上のフォルダ（sketches/）を開いているエクスプローラーのウィンドウを閉じる（Windows だけ）。
+ * エクスプローラーがフォルダをつかんでいると、フォルダを移動できないため。
+ * @returns {string[]} 閉じたウィンドウの場所
+ */
+function closeExplorerWindows(src) {
+  if (process.platform !== 'win32') return [];
+  const script = `
+$ErrorActionPreference = 'SilentlyContinue'
+$src = $env:UIAP_SRC; $parent = $env:UIAP_PARENT
+foreach ($w in @((New-Object -ComObject Shell.Application).Windows())) {
+  $p = $null
+  try { $p = $w.Document.Folder.Self.Path } catch {}
+  if (-not $p) { continue }
+  if ($p -ieq $parent -or $p -ieq $src -or $p.StartsWith($src + '\\', [StringComparison]::OrdinalIgnoreCase)) {
+    $w.Quit()
+    $p
+  }
+}`;
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    encoding: 'utf8',
+    env: { ...process.env, UIAP_SRC: src, UIAP_PARENT: path.dirname(src) },
+  });
+  return (r.stdout || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+}
+
+/**
+ * フォルダを動かせるか、名前を一度変えて戻して確かめる。
+ * 動かせないときはエクスプローラーのウィンドウを閉じて、何度かやり直す。
+ */
+function ensureMovable(src) {
+  const probe = src + '.moving-check';
+  let closed = false;
+  for (let i = 0; i < 6; i++) {
+    try {
+      fs.renameSync(src, probe);
+      fs.renameSync(probe, src);
+      return;
+    } catch (e) {
+      if (fs.existsSync(probe) && !fs.existsSync(src)) fs.renameSync(probe, src);
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+    }
+    if (!closed) {
+      closed = true;
+      for (const p of closeExplorerWindows(src)) console.log(`エクスプローラーのウィンドウを閉じました: ${p}`);
+    }
+    sleep(500);
+  }
+  fail(`フォルダ ${src} を移動できません。ほかのプログラムがこのフォルダかその中のファイルを開いています（エディター、ターミナルなど）。閉じてから、もう一度実行してください。`);
+}
+
 function moveOut(src, folder) {
   const dest = path.join(workDir, folder);
   if (isInside(dest, root) || isInside(workDir, root)) fail(`移動先 ${workDir} がリポジトリの中にあります`);
+  ensureMovable(src);
   // 前回の URL.txt。移動先から戻して作り直すときは移動元に、そのまま置き直したときは移動先にある
   const readUrl = dir => {
     const f = path.join(dir, URL_FILE);
@@ -320,11 +397,34 @@ function build(cli, dest, p) {
   }
 }
 
+/**
+ * スケッチのフォルダから、ソース（.ino .h .hpp .c .cpp）を読む。下のフォルダ（src/ など）も含める。
+ * 並びは Arduino IDE と同じく、メインの .ino が先頭、残りは名前順。
+ * @returns {{name:string, text:string}[]} name はスケッチのフォルダからの相対パス（区切りは /）
+ */
+function readSources(dest, p) {
+  const dir = path.join(dest, p.sketch);
+  const main = p.sketch + '.ino';
+  const dec = new TextDecoder('utf-8', { fatal: true });
+  const files = listEntries(dir)
+    .filter(e => !e.dir && SOURCE_EXT.test(e.rel))
+    .map(e => e.rel.split(path.sep).join('/'));
+  const rest = files.filter(n => n !== main).sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0);
+  return [main, ...rest].map(name => {
+    if (!SOURCE_NAME.test(name)) fail(`${p.sketch} のソース「${name}」: ファイル名は英数字と _ . - だけにしてください`);
+    let text;
+    try { text = dec.decode(fs.readFileSync(path.join(dir, ...name.split('/')))); }
+    catch { fail(`${p.sketch} のソース「${name}」を UTF-8 として読めません`); }
+    return { name, text: text.replace(/^﻿/, '') };
+  });
+}
+
 // ── 4. サイトに載せる ─────────────────────────────────────────────
 
-async function publishPublic(folder, def, built) {
+async function publishPublic(folder, def, built, dest) {
   const index = readIndex();
   const group = { folder, title: def.title, programs: [] };
+  const srcTexts = [];   // "source": true のプログラムのソース（docs/programs/<sketch>.src.json に書く中身）
   for (const [i, p] of def.programs.entries()) {
     const bytes = built[i];
     const entry = { sketch: p.sketch, name: p.name };
@@ -333,17 +433,27 @@ async function publishPublic(folder, def, built) {
     Object.assign(entry, {
       board: p.boardId, bin: p.sketch + '.bin', size: bytes.length, sha256: await sha256Hex(bytes),
     });
+    let srcText = null;
+    if (p.source) {
+      // 公開なので暗号化しない。ページは記録した SHA-256 と合うときだけ出す
+      srcText = JSON.stringify({ sources: readSources(dest, p) }, null, 2) + '\n';
+      entry.src = p.sketch + '.src.json';
+      entry.srcSha256 = await sha256Hex(new TextEncoder().encode(srcText));
+    }
+    srcTexts.push(srcText);
     group.programs.push(entry);
   }
 
   const at = index.groups.findIndex(g => g.folder === folder);
   const removed = [];
   if (at >= 0) {
-    // 前回あって今回なくなったプログラムの .bin を消す
+    // 前回あって今回なくなった .bin とソースのファイルを消す
+    const keep = new Set(group.programs.flatMap(p => [p.bin, p.src].filter(Boolean)));
     for (const q of index.groups[at].programs) {
-      if (!group.programs.some(p => p.bin === q.bin)) {
-        fs.rmSync(path.join(programsDir, q.bin), { force: true });
-        removed.push(q.bin);
+      for (const f of [q.bin, q.src]) {
+        if (typeof f !== 'string' || keep.has(f) || !/^[A-Za-z0-9._-]+$/.test(f)) continue;
+        fs.rmSync(path.join(programsDir, f), { force: true });
+        removed.push(f);
       }
     }
     index.groups[at] = group;
@@ -351,11 +461,16 @@ async function publishPublic(folder, def, built) {
     index.groups.push(group);
   }
 
-  for (const [i, p] of group.programs.entries()) fs.writeFileSync(path.join(programsDir, p.bin), built[i]);
+  for (const [i, p] of group.programs.entries()) {
+    fs.writeFileSync(path.join(programsDir, p.bin), built[i]);
+    if (p.src) fs.writeFileSync(path.join(programsDir, p.src), srcTexts[i]);
+  }
   fs.writeFileSync(indexPath, JSON.stringify(index, null, 2) + '\n');
 
   console.log(`${at >= 0 ? '置き換えました' : '追加しました'}: ${def.title}（トップページ）`);
-  for (const p of group.programs) console.log(`  - ${p.name}（docs/programs/${p.bin}、${p.size} バイト）`);
+  for (const p of group.programs) {
+    console.log(`  - ${p.name}（docs/programs/${p.bin}、${p.size} バイト${p.src ? `、ソース docs/programs/${p.src}` : ''}）`);
+  }
   for (const b of removed) console.log(`  削除: docs/programs/${b}`);
 }
 
@@ -364,6 +479,7 @@ async function publishPrivate(folder, def, built, dest, oldUrl) {
     title: def.title,
     programs: def.programs.map((p, i) => ({
       name: p.name, description: p.description, info: p.info, board: p.boardId, bytes: built[i],
+      sources: p.source ? readSources(dest, p) : undefined,
     })),
   };
   console.log('暗号化しています…');
@@ -376,7 +492,10 @@ async function publishPrivate(folder, def, built, dest, oldUrl) {
   const back = await decryptBundle(JSON.parse(text), def.password, id);
   for (const [i, p] of bundle.programs.entries()) {
     const q = back.programs[i];
-    if (!q || q.name !== p.name || q.sha256 !== await sha256Hex(p.bytes)) fail('暗号化したものを開き直して確かめたところ、元と合いませんでした');
+    if (!q || q.name !== p.name || q.sha256 !== await sha256Hex(p.bytes)
+      || JSON.stringify(q.sources) !== JSON.stringify(p.sources)) {
+      fail('暗号化したものを開き直して確かめたところ、元と合いませんでした');
+    }
   }
   // 2. 書き出す内容に、パスワード・フォルダ名・見出し・名前・説明・info が平文で入っていないこと
   const secrets = [def.password, folder, def.title, ...def.programs.flatMap(p => [p.name, p.description, ...p.info.flat()])];
@@ -384,28 +503,30 @@ async function publishPrivate(folder, def, built, dest, oldUrl) {
     fail('書き出す内容に平文が含まれています（書き出しを中止しました）');
   }
 
-  fs.mkdirSync(lessonDir, { recursive: true });
-  fs.writeFileSync(path.join(lessonDir, id + '.json'), text);
-  const url = `${LESSON_URL}?id=${id}`;
+  fs.mkdirSync(openDir, { recursive: true });
+  fs.writeFileSync(path.join(openDir, id + '.json'), text);
+  const url = `${OPEN_URL}?id=${id}`;
   fs.writeFileSync(path.join(dest, URL_FILE), url + '\n');
 
-  console.log(`書き出しました: docs/lesson/data/${id}.json`);
+  console.log(`書き出しました: docs/open/data/${id}.json`);
   console.log(`${def.title}（${bundle.programs.length} 本）`);
-  for (const p of bundle.programs) console.log(`  - ${p.name}（${p.bytes.length} バイト）`);
+  for (const p of bundle.programs) {
+    console.log(`  - ${p.name}（${p.bytes.length} バイト${p.sources ? `、ソース ${p.sources.length} ファイル` : ''}）`);
+  }
   console.log(`専用 URL: ${url}`);
   console.log(`（${path.join(dest, URL_FILE)} にも書きました）`);
 
   const m = oldUrl && /[?&]id=([A-Za-z0-9_-]+)/.exec(oldUrl);
-  if (m && m[1] !== id && fs.existsSync(path.join(lessonDir, m[1] + '.json'))) {
-    console.log(`注意: パスワードが変わったので、URL も変わりました。前の URL のファイル docs/lesson/data/${m[1]}.json が残っていて、`
+  if (m && m[1] !== id && fs.existsSync(path.join(openDir, m[1] + '.json'))) {
+    console.log(`注意: パスワードが変わったので、URL も変わりました。前の URL のファイル docs/open/data/${m[1]}.json が残っていて、`
       + '前のパスワードで開けるままです。要らなければ削除してください。');
   }
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  if (args.length !== 1) fail('使い方: node tools/build.mjs <sketches/ に置いたフォルダ名>');
-  const src = resolveSource(args[0]);
+/** フォルダ 1 つ分を処理する */
+async function buildOne(arg) {
+  movedTo = null;
+  const src = resolveSource(arg);
   const folder = path.basename(src);
   const def = readDefinition(src, folder);
   if (def.isPublic) checkPublicNames(folder, def.programs);
@@ -415,9 +536,55 @@ async function main() {
   console.log(`移動しました: ${dest}`);
 
   const built = def.programs.map(p => build(cli, dest, p));
-  if (def.isPublic) await publishPublic(folder, def, built);
+  if (def.isPublic) await publishPublic(folder, def, built, dest);
   else await publishPrivate(folder, def, built, dest, oldUrl);
-  console.log('docs/ の変更を確かめてからコミットしてください。');
 }
 
-main().catch(e => fail(e && e.message ? e.message : String(e)));
+/** sketches/ の直下にあるフォルダの名前（名前順） */
+function listSketchFolders() {
+  if (!fs.existsSync(sketchesDir)) return [];
+  return fs.readdirSync(sketchesDir, { withFileTypes: true })
+    .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+    .map(e => e.name)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+async function main() {
+  // フォルダ名を付けなければ、sketches/ にあるフォルダを全部、1 つずつ処理する
+  const args = process.argv.slice(2);
+  const targets = args.length ? args : listSketchFolders();
+  if (targets.length === 0) {
+    console.log('sketches/ にフォルダがありません。');
+    return;
+  }
+
+  const results = [];
+  for (const arg of targets) {
+    if (targets.length > 1) console.log(`\n=== ${arg} ===`);
+    try {
+      await buildOne(arg);
+      results.push({ arg, ok: true });
+    } catch (e) {
+      const msg = e && e.message ? e.message : String(e);
+      console.error('エラー: ' + msg);
+      const where = movedTo || path.join(sketchesDir, path.basename(arg));
+      if (movedTo) console.error(`フォルダは ${movedTo} に移動済みです。直したら sketches/ に戻して、もう一度実行してください。`);
+      results.push({ arg, ok: false, msg, where });
+    }
+  }
+
+  if (targets.length > 1) {
+    console.log('\n=== まとめ ===');
+    for (const r of results) {
+      if (r.ok) console.log(`  できた:   ${r.arg}`);
+      else console.log(`  止まった: ${r.arg}（${r.msg.split('\n')[0]}）\n            フォルダの場所: ${r.where}`);
+    }
+  }
+  if (results.some(r => r.ok)) console.log('docs/ の変更を確かめてからコミットしてください。');
+  if (results.some(r => !r.ok)) process.exitCode = 1;
+}
+
+main().catch(e => {
+  console.error('エラー: ' + (e && e.message ? e.message : String(e)));
+  process.exitCode = 1;
+});

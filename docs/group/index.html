@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UIAPduino プログラム集</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main>
+    <header class="page-head">
+      <a href="../">UIAPduino プログラム集のトップへ</a>
+    </header>
+    <h1 id="title">プログラム集</h1>
+    <div id="env-slot"></div>
+
+    <section id="group">
+      <p id="status" role="status">読み込んでいます…</p>
+      <div id="programs"></div>
+    </section>
+
+    <p><a href="../">UIAPduino プログラム集のトップへ</a></p>
+  </main>
+
+  <script type="module">
+    // 公開プログラムのまとまり 1 つ分のページ（group/?id=<フォルダ名>）。
+    // トップページの見出しのタイルから開く。プログラムをタイルにして並べる。
+    import { loadGroups, loadBin, loadSources } from '../lib/public-programs.js';
+    import { createHowTo } from '../lib/program-card.js';
+    import { appendProgramTiles } from '../lib/program-tiles.js';
+    import { showEnvWarning } from '../lib/env-check.js';
+
+    // 見出しの下に出す
+    showEnvWarning(document.getElementById('env-slot'));
+
+    const $ = id => document.getElementById(id);
+    const id = new URLSearchParams(location.search).get('id') || '';
+    const NOT_FOUND = 'このURLのプログラムは見つかりません。トップページから選んでください。';
+
+    function say(text) {
+      $('status').textContent = text;
+      $('status').className = 'err';
+    }
+
+    async function main() {
+      let groups;
+      try {
+        groups = await loadGroups('../');
+      } catch {
+        say('プログラムの一覧を読み込めませんでした。時間をおいて開き直してください。');
+        return;
+      }
+      const group = groups.find(g => g.folder === id);
+      if (!group) { say(NOT_FOUND); return; }
+
+      $('title').textContent = group.title;
+      // ソース（"source": true のプログラムだけ）は、タイルを並べる前に読んでおく
+      const sources = await Promise.all(group.programs.map(entry => loadSources('../', entry)));
+      $('status').remove();
+      const cards = appendProgramTiles($('programs'), group.programs.map((entry, i) => ({
+        entry, program: undefined, message: '確認しています…', sources: sources[i],
+      })));
+      group.programs.forEach((entry, i) => {
+        loadBin('../', entry).then(
+          program => cards[i].setProgram(program),
+          e => cards[i].setProgram(null, e.message),
+        );
+      });
+      $('programs').append(createHowTo());
+    }
+
+    main();
+  </script>
+</body>
+</html>
