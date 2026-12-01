@@ -205,6 +205,7 @@ export function checkInfo(info, at) {
 async function checkPayload(payload) {
   if (!payload || typeof payload !== 'object') throw new BundleError('content', '中身の形が違います');
   if (!isNonEmptyString(payload.title, 200)) throw new BundleError('content', 'title がありません');
+  if (payload.subtitle !== undefined && !isNonEmptyString(payload.subtitle, 200)) throw new BundleError('content', 'subtitle の形が違います');
   const list = payload.programs;
   if (!Array.isArray(list) || list.length === 0 || list.length > MAX_PROGRAMS) {
     throw new BundleError('content', `programs は 1〜${MAX_PROGRAMS} 件にしてください`);
@@ -234,7 +235,7 @@ async function checkPayload(payload) {
       board: p.board, bytes, size: p.size, sha256: p.sha256, sources,
     });
   }
-  return { title: payload.title, programs };
+  return { title: payload.title, subtitle: payload.subtitle, programs };
 }
 
 /**
@@ -250,6 +251,7 @@ export async function encryptBundle(bundle, password, id, iterations = PBKDF2_IT
     throw new BundleError('decrypt', `パスワードは ${MIN_PASSWORD_LENGTH} 文字以上にしてください`);
   }
   const payload = { title: bundle.title, programs: [] };
+  if (bundle.subtitle) payload.subtitle = bundle.subtitle;
   for (const p of bundle.programs || []) {
     const q = { name: p.name };
     if (p.description !== undefined) q.description = p.description;

@@ -88,6 +88,8 @@ sketches/
 | `type` | 必須。`public`（公開）か `private`（非公開＝パスワード付き） |
 | `password` | 非公開のとき必須（8 文字以上）。公開で書いてあるとエラー |
 | `title` | 必須。まとまりの見出し。トップページでも、非公開のページでも出る |
+| `subtitle` | 省略可。見出しの下に出す小さな説明（例: `"令和8年度 和歌山県高等学校理科研究大会"`）。トップページのカード、まとまりのページ、非公開のページに出る |
+| `image` | 省略可。公開のときだけ書ける。フォルダの中に置いた写真のファイル名（`.jpg` `.jpeg` `.png` `.webp`、2 MB まで）。トップページの行の左に出る。書かなければ写真なしで出る |
 | `programs` | 必須。1〜50 本。書いた順にページに並ぶ |
 | `sketch` | 必須。`.ino` のフォルダ名。英数字と `_` `.` `-` だけ（先頭は英数字）。公開では、サイトに置く `.bin` の名前にもなる（例: `HidGraph_HC-SR04` → `HidGraph_HC-SR04.bin`） |
 | `name` | 必須。プログラムの名前 |
@@ -141,7 +143,8 @@ sketches/
 
 `docs/programs/<sketch>.bin` に `.bin` を置き、`docs/programs/index.json` に、まとまりごとに記録します（大きさと SHA-256 も記録します）。
 
-- トップページには、まとまりごとに見出しのタイルが 1 つ並びます（見出しとプログラムの本数）。
+- トップページの「公開プログラム集」には、まとまりごとにカードが 1 枚並びます。上の段に見出し・プログラムの本数・`subtitle`、下の段に「プログラムを見る」のボタンが出ます。
+- `.json` に `image` を書いたまとまりは、カードの左上に写真が出ます。写真は `docs/programs/<フォルダ名>.<拡張子>` に置きます（このときフォルダ名は英数字と `_` `.` `-` だけ）。
 - タイルを押すと、そのまとまりのページ `https://tarosay.github.io/uiapduino-programs/group/?id=<フォルダ名>` が開き、プログラムがタイルで並びます。
 - トップページの URL に `#<フォルダ名>` を付けると（例: `https://tarosay.github.io/uiapduino-programs/#hidgraph`）、そのタイルまでスクロールし、枠の色が変わります。
 - 書き込みボタンは、ファイルの大きさと SHA-256 が記録と合うときだけ押せます。
@@ -151,7 +154,7 @@ sketches/
 `"source": true` のプログラムは、ソースを `docs/programs/<sketch>.src.json` に置きます（公開なので暗号化しません。下の「ソースを見せる」）。
 作り直したときに、なくしたプログラムや `"source"` をやめたプログラムの `.bin`・`.src.json` は消します。
 
-**取り下げる**: `docs/programs/index.json` から、そのまとまり（`folder` がフォルダ名のもの）を消し、そのまとまりの `docs/programs/<sketch>.bin` と `docs/programs/<sketch>.src.json` を削除します。
+**取り下げる**: `docs/programs/index.json` から、そのまとまり（`folder` がフォルダ名のもの）を消し、そのまとまりの `docs/programs/<sketch>.bin` と `docs/programs/<sketch>.src.json`、写真があれば `docs/programs/<フォルダ名>.<拡張子>` を削除します。
 
 ---
 

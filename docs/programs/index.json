@@ -3,7 +3,7 @@
   "groups": [
     {
       "folder": "hidgraph",
-      "title": "HID Graph（令和8年度和歌山県高等学校理科研究大会）",
+      "title": "HID Graph",
       "programs": [
         {
           "sketch": "HidGraph",
@@ -109,7 +109,9 @@
           "src": "HidGraph_TOF_L1.src.json",
           "srcSha256": "9b8dda39e61af624e4c7de48ee61278fad070e4b60fc1b718edb446c8a970efd"
         }
-      ]
+      ],
+      "subtitle": "令和8年度 和歌山県高等学校理科研究大会",
+      "image": "hidgraph.jpg"
     }
   ]
 }

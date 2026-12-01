@@ -52,7 +52,10 @@ const MAX_PROGRAMS = 50;
 // 公開では .bin をサイトに <sketch>.bin で置く。非公開では .bin は暗号化の中に入る。
 const SKETCH = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/;
 const OPTIONS = /^[a-z0-9_]+=[A-Za-z0-9_.-]+(,[a-z0-9_]+=[A-Za-z0-9_.-]+)*$/;
-const TOP_KEYS = ['type', 'password', 'title', 'programs'];
+const TOP_KEYS = ['type', 'password', 'title', 'subtitle', 'image', 'programs'];
+// "image"（公開のトップページの行に出す写真）に使えるファイル
+const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const PROGRAM_KEYS = ['sketch', 'name', 'description', 'board', 'options', 'info', 'source'];
 // "source": true のとき、暗号化の中に入れるソースの拡張子
 const SOURCE_EXT = /\.(ino|h|hpp|c|cpp)$/;
@@ -166,6 +169,20 @@ function readDefinition(src, folder) {
     }
   }
   if (!isText(def.title, 200)) fail('title を書いてください');
+  if (def.subtitle !== undefined && !isText(def.subtitle, 200)) fail('subtitle（見出しの下の小さな説明）は、空でない文字で書いてください');
+  let image = null;
+  if (def.image !== undefined) {
+    // 写真はトップページの一覧（公開のまとまりだけが並ぶ）に出すもの
+    if (!isPublic) fail('image は公開（type が "public"）のときだけ書けます。非公開のまとまりはトップページの一覧に出ないためです');
+    if (typeof def.image !== 'string' || !/^[A-Za-z0-9_.-]+$/.test(def.image) || !IMAGE_EXT.test(def.image)) {
+      fail('image には、フォルダの中に置いた写真のファイル名（.jpg .jpeg .png .webp。英数字と _ . - だけ）を書いてください');
+    }
+    const imgPath = path.join(src, def.image);
+    if (!fs.existsSync(imgPath) || !fs.statSync(imgPath).isFile()) fail(`image の写真 ${def.image} がフォルダにありません`);
+    if (fs.statSync(imgPath).size > MAX_IMAGE_BYTES) fail(`image の写真 ${def.image} が大きすぎます（2 MB まで）`);
+    if (!/^[A-Za-z0-9_.-]+$/.test(folder)) fail('image を使うときは、フォルダ名を英数字と _ . - だけにしてください（写真をこの名前でサイトに置くため）');
+    image = def.image;
+  }
   if (!Array.isArray(def.programs) || def.programs.length === 0 || def.programs.length > MAX_PROGRAMS) {
     fail(`programs に 1〜${MAX_PROGRAMS} 本のプログラムを書いてください`);
   }
@@ -226,7 +243,7 @@ function readDefinition(src, folder) {
       source: p.source === true,
     };
   });
-  return { isPublic, password: def.password, title: def.title, programs };
+  return { isPublic, password: def.password, title: def.title, subtitle: def.subtitle, image, programs };
 }
 
 function readIndex() {
@@ -424,6 +441,9 @@ function readSources(dest, p) {
 async function publishPublic(folder, def, built, dest) {
   const index = readIndex();
   const group = { folder, title: def.title, programs: [] };
+  if (def.subtitle) group.subtitle = def.subtitle;
+  // 写真（書いたときだけ）。docs/programs/<フォルダ名>.<拡張子> に置く
+  if (def.image) group.image = folder + path.extname(def.image).toLowerCase();
   const srcTexts = [];   // "source": true のプログラムのソース（docs/programs/<sketch>.src.json に書く中身）
   for (const [i, p] of def.programs.entries()) {
     const bytes = built[i];
@@ -447,14 +467,14 @@ async function publishPublic(folder, def, built, dest) {
   const at = index.groups.findIndex(g => g.folder === folder);
   const removed = [];
   if (at >= 0) {
-    // 前回あって今回なくなった .bin とソースのファイルを消す
+    // 前回あって今回なくなった .bin・ソース・写真のファイルを消す
     const keep = new Set(group.programs.flatMap(p => [p.bin, p.src].filter(Boolean)));
-    for (const q of index.groups[at].programs) {
-      for (const f of [q.bin, q.src]) {
-        if (typeof f !== 'string' || keep.has(f) || !/^[A-Za-z0-9._-]+$/.test(f)) continue;
-        fs.rmSync(path.join(programsDir, f), { force: true });
-        removed.push(f);
-      }
+    if (group.image) keep.add(group.image);
+    const old = index.groups[at];
+    for (const f of [old.image, ...old.programs.flatMap(q => [q.bin, q.src])]) {
+      if (typeof f !== 'string' || keep.has(f) || !/^[A-Za-z0-9._-]+$/.test(f)) continue;
+      fs.rmSync(path.join(programsDir, f), { force: true });
+      removed.push(f);
     }
     index.groups[at] = group;
   } else {
@@ -465,9 +485,11 @@ async function publishPublic(folder, def, built, dest) {
     fs.writeFileSync(path.join(programsDir, p.bin), built[i]);
     if (p.src) fs.writeFileSync(path.join(programsDir, p.src), srcTexts[i]);
   }
+  if (group.image) fs.copyFileSync(path.join(dest, def.image), path.join(programsDir, group.image));
   fs.writeFileSync(indexPath, JSON.stringify(index, null, 2) + '\n');
 
   console.log(`${at >= 0 ? '置き換えました' : '追加しました'}: ${def.title}（トップページ）`);
+  if (group.image) console.log(`  写真: docs/programs/${group.image}`);
   for (const p of group.programs) {
     console.log(`  - ${p.name}（docs/programs/${p.bin}、${p.size} バイト${p.src ? `、ソース docs/programs/${p.src}` : ''}）`);
   }
@@ -477,6 +499,7 @@ async function publishPublic(folder, def, built, dest) {
 async function publishPrivate(folder, def, built, dest, oldUrl) {
   const bundle = {
     title: def.title,
+    subtitle: def.subtitle,
     programs: def.programs.map((p, i) => ({
       name: p.name, description: p.description, info: p.info, board: p.boardId, bytes: built[i],
       sources: p.source ? readSources(dest, p) : undefined,
@@ -498,7 +521,7 @@ async function publishPrivate(folder, def, built, dest, oldUrl) {
     }
   }
   // 2. 書き出す内容に、パスワード・フォルダ名・見出し・名前・説明・info が平文で入っていないこと
-  const secrets = [def.password, folder, def.title, ...def.programs.flatMap(p => [p.name, p.description, ...p.info.flat()])];
+  const secrets = [def.password, folder, def.title, def.subtitle, ...def.programs.flatMap(p => [p.name, p.description, ...p.info.flat()])];
   if (secrets.some(s => typeof s === 'string' && s.length >= 4 && text.includes(s))) {
     fail('書き出す内容に平文が含まれています（書き出しを中止しました）');
   }

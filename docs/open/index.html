@@ -150,6 +150,12 @@
     function show(bundle, password) {
       $('gate').hidden = true;
       if (bundle.title) $('bundle-title').textContent = bundle.title;
+      if (bundle.subtitle) {
+        const sub = document.createElement('p');
+        sub.className = 'subtitle';
+        sub.textContent = bundle.subtitle;
+        $('bundle-title').after(sub);
+      }
       const box = $('programs');
       appendProgramTiles(box, bundle.programs.map(p => ({
         entry: p, program: { name: p.name, board: p.board, bytes: p.bytes }, sources: p.sources,

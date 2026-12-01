@@ -4,6 +4,11 @@
 
 🌐 **サイト URL**: https://tarosay.github.io/uiapduino-programs/
 
+> **Chromebook からでも、UIAPduino にプログラムを書き込めます。**
+>
+> 学校で生徒が使う端末は Chromebook であることが多く、Arduino IDE から UIAPduino に書き込めません。
+> このサイトは、その壁を越えるためのものです。Chromebook の Chrome でページを開き、ボタンを押すだけで、UIAPduino に書き込めます。
+
 あらかじめコンパイルした `.bin` ファイルを WebHID で書き込むため、利用者は Arduino IDE のインストールや `.ino` ファイルのコンパイルをせずに利用できます。
 
 ## 使い方
@@ -39,6 +44,7 @@ docs/                         ← GitHub Pages で公開する部分（main ブ�
   programs/index.json         ← 公開プログラムの一覧（tools/build.mjs が更新する）
   programs/<sketch>.bin       ← 公開プログラム
   programs/<sketch>.src.json  ← 公開プログラムのソース（"source": true のときだけ）
+  programs/<フォルダ名>.jpg など ← トップページの行に出す写真（"image" を書いたときだけ）
   style.css
   icons/                      ← ファビコン（favicon.ico）とホーム画面用の絵（apple-touch-icon.png・icon-192.png・icon-512.png）
   lib/

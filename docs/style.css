@@ -5,9 +5,74 @@ body {
   color: #193a32;
   font: 16px/1.7 system-ui, sans-serif;
 }
+/* いちばん上の白い帯（ロゴとサイトの名前） */
+.site-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8rem 1.2rem;
+  background: white;
+  border-bottom: 1px solid #d3e0da;
+}
+.brand { display: flex; align-items: center; gap: .75rem; color: inherit; font-weight: bold; text-decoration: none; }
+.brand img { width: 36px; height: 36px; }
+.site-bar nav a { color: #092f34; font-size: 14px; text-underline-offset: 4px; }
+/* トップページの下: 「はじめての書き込み」と「プログラム集のURLを受け取った方は…」を左右に並べる（見本の配置） */
+.utility { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; color: #092f34; }
+.utility > * { border-top: 1px solid #bfd0cc; padding: 13px 0; }
+.utility p { margin: 5px 0 0; font-size: 14px; }
+.utility h3, .utility summary { font-size: 16px; margin: 0; font-weight: 700; }
+.utility summary { cursor: pointer; }
+.utility ol { padding-left: 1.5em; font-size: 15px; }
+.utility li + li { margin-top: 8px; }
+@media (max-width: 720px) {
+  .utility { grid-template-columns: 1fr; gap: 0; }
+}
 main { margin: auto; padding: 2.5rem 1.2rem; }
 h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.3; margin: 0 0 .8rem; }
 .page-head { margin: -1.2rem 0 .8rem; font-size: .95rem; }
+/* 見出しの下の小さな説明（.json の subtitle） */
+.subtitle { margin: -.4rem 0 1rem; color: #44564e; }
+/* トップページの濃い青緑の帯（見出し・説明・ロゴの絵） */
+/* 字は Segoe UI（日本語は Yu Gothic UI）。system-ui のままだと、ブラウザごとに違う字になるため、はっきり指定する */
+.hero { background: #082f35; color: #f3fcf6; overflow: hidden; font-family: "Segoe UI", "Yu Gothic UI", sans-serif; }
+.hero-inner {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: center;
+  gap: 25px;
+  padding: clamp(40px, 4.8vw, 74px) 1.2rem;
+}
+.hero h1 { font-size: clamp(34px, 4.8vw, 68px); font-weight: 700; line-height: 1.24; letter-spacing: -.055em; margin: 0; }
+.hero h1 em { color: #8ceeed; font-style: normal; }
+.hero .lead { max-width: 42em; margin: 19px 0 0; color: #e1efeb; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.9; }
+.visual {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 246px;
+  background-image: radial-gradient(#428082 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.visual::before, .visual::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 73%;
+  height: 70%;
+  border: 1px solid #397476;
+  transform: skewY(-9deg);
+}
+.visual::after { width: 90%; height: 42%; transform: skewY(9deg); }
+.visual img { width: clamp(130px, 14vw, 204px); filter: drop-shadow(0 12px 18px #001f27); transform: rotate(-7deg); }
+@media (max-width: 720px) {
+  .hero-inner { grid-template-columns: 1fr; gap: 0; padding-block: 35px; }
+  .visual { grid-row: 1; min-height: 80px; margin-bottom: 20px; }
+  .visual img { width: 72px; }
+  .visual::before, .visual::after { width: 36%; }
+}
 h2 { margin: 0 0 .6rem; font-size: 1.3rem; }
 h3 { margin: 0 0 .4rem; font-size: 1.15rem; }
 p { margin: .6rem 0; }
@@ -69,24 +134,43 @@ button:disabled { background: #dae5df; color: #44564e; cursor: default; }
   border-radius: .4rem;
 }
 .qr-link button { flex: none; display: flex; padding: .55rem; }
-/* トップページ: 見出し（まとまり）ごとのタイル。押すとまとまりのページが開く */
-.group-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+/* トップページ: 「公開プログラム集」と、まとまりごとのカード。押すとまとまりのページが開く（見本の形と配色）
+   カード: 上の段に（写真と）見出し・本数・小さな説明、下の段にボタンを幅いっぱい */
+.list-head { font-size: clamp(24px, 2.5vw, 33px); letter-spacing: -.04em; margin: 0 0 14px; color: #092f34; }
+/* カードの幅は中身に合わせる（余白で横に伸ばさない）。増えたら折り返して並べる */
+.group-tiles { display: flex; flex-wrap: wrap; align-items: stretch; gap: 1rem; margin: 0 0 1.5rem; }
+.group-tiles > .group-tile { width: fit-content; max-width: 100%; }
 .group-tile {
-  display: block;
-  padding: 1.2rem 1.4rem;
-  color: inherit;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  color: #092f34;
   text-decoration: none;
   background: white;
-  border: 2px solid #d3e0da;
-  border-top: 4px solid #267763;
-  border-radius: .5rem;
+  border: 1px solid #bfd0cc;
+  border-radius: 12px;
   scroll-margin: 1rem;
 }
-.group-tile:hover { border-color: #8fb3a6; border-top-color: #267763; }
-.group-tile:focus-visible { outline: 3px solid #146754; outline-offset: 2px; }
-.group-tile h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
-.group-tile .count { margin: 0; color: #44564e; font-size: .9rem; }
-.group-tile.targeted { border-color: #267763; box-shadow: 0 0 0 2px #267763 inset; }
+.group-tile.with-thumb { grid-template-columns: 80px 1fr; }
+.group-tile .thumb { width: 80px; height: 80px; object-fit: cover; border-radius: 6px; }
+.group-tile:focus-visible { outline: 3px solid #e59a31; outline-offset: 4px; }
+/* 見出しの字は Segoe UI の Black（いちばん太い字）。system-ui や 750 のままだと、ブラウザごとに違う字・太さになるため、はっきり指定する */
+.group-tile .tile-title { font-family: "Segoe UI", "Yu Gothic UI", sans-serif; font-size: 29px; font-weight: 900; line-height: 1.2; }
+.group-tile .count { margin-left: 12px; font: 600 14px monospace; color: #007b7e; white-space: nowrap; }
+.group-tile .meta { margin: 7px 0 0; font-size: 15px; }
+.group-tile .go {
+  grid-column: 1 / -1;
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: #092f34;
+  color: white;
+  font-weight: 650;
+  text-align: center;
+}
+.group-tile:hover .go { background: #007b7e; }
+.group-tile.targeted { border-color: #007b7e; box-shadow: 0 0 0 2px #007b7e inset; }
 
 /* プログラムをタイルにして並べる（パスワード付きのページ・まとまりのページ） */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1rem; }

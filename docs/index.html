@@ -10,16 +10,41 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 </head>
 <body>
+  <header class="site-bar">
+    <a class="brand" href="./"><img src="icons/icon-192.png" alt="" width="36" height="36">UIAPduino プログラム集</a>
+    <nav><a href="#guide">使い方</a></nav>
+  </header>
+  <div class="hero">
+    <div class="hero-inner">
+      <div>
+        <h1>いつものChromebookで、<br><em>UIAPduino</em>に書き込む。</h1>
+        <p class="lead">実験も、電子工作も。使いたいプログラムを選んで、ブラウザからその場で書き替えられます。Arduino IDEのインストールもコンパイルも不要です。</p>
+      </div>
+      <div class="visual" aria-hidden="true"><img src="icons/icon-512.png" alt=""></div>
+    </div>
+  </div>
   <main>
-    <h1>UIAPduino プログラム集</h1>
     <div id="env-slot"></div>
-    <p>プログラムを選んで、ブラウザからUIAPduinoに直接書き込めます。Arduino IDE のインストールやコンパイルは要りません。</p>
 
+    <h2 class="list-head">公開プログラム集</h2>
     <div id="groups">
       <p id="list-status" role="status">読み込んでいます…</p>
     </div>
 
-    <p>プログラム集のURLを受け取った方は、そのURLを開いてください。</p>
+    <div class="utility">
+      <details id="guide">
+        <summary>はじめての書き込み</summary>
+        <ol>
+          <li>WebHID対応のChromeまたはEdgeでプログラム集を開きます。</li>
+          <li>UIAPduinoのボタンを押したまま、データ通信対応のUSBケーブルで端末に接続し、すぐにボタンを離します。</li>
+          <li>「UIAPduino に書き込む」を押し、機器の一覧から「32V003」を選びます。</li>
+          <li>「書き込みが完了しました」と表示されると、プログラムが動き始めます。</li>
+        </ol>
+      </details>
+      <aside>
+        <p>プログラム集のURLを受け取った方は、そのURLを開いてください。</p>
+      </aside>
+    </div>
   </main>
 
   <footer>
@@ -33,6 +58,12 @@
 
     // 見出しの下に出す
     showEnvWarning(document.getElementById('env-slot'));
+
+    // 上の帯の「使い方」を押したとき（URL が #guide のときも）、「はじめての書き込み」を開く
+    const openGuide = () => { if (location.hash === '#guide') document.getElementById('guide').open = true; };
+    document.querySelector('.site-bar nav a').addEventListener('click', () => { document.getElementById('guide').open = true; });
+    window.addEventListener('hashchange', openGuide);
+    openGuide();
 
     const box = document.getElementById('groups');
     const listStatus = document.getElementById('list-status');
@@ -78,7 +109,21 @@
         const a = el('a', 'group-tile');
         a.id = g.folder;
         a.href = 'group/?id=' + encodeURIComponent(g.folder);
-        a.append(el('h2', '', g.title), el('p', 'count', `${g.programs.length} 本`));
+        // 写真は、.json で指定したときだけ出す。無いときは写真の場所を詰める
+        if (g.image) {
+          a.classList.add('with-thumb');
+          const img = el('img', 'thumb');
+          img.src = 'programs/' + g.image;
+          img.alt = '';
+          img.loading = 'lazy';
+          a.append(img);
+        }
+        const text = el('div', 'tile-text');
+        const head = el('div', 'tile-title', g.title);
+        head.append(el('span', 'count', `${g.programs.length}本`));
+        text.append(head);
+        if (g.subtitle) text.append(el('p', 'meta', g.subtitle));
+        a.append(text, el('span', 'go', '公開プログラムを見る'));
         tiles.append(a);
       }
       box.append(tiles);

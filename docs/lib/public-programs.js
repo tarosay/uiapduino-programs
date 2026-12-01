@@ -20,7 +20,14 @@ export async function loadGroups(base) {
   if (!data || data.version !== 2 || !Array.isArray(data.groups)) throw new Error('format');
   return data.groups
     .filter(g => g && isText(g.folder) && isText(g.title) && Array.isArray(g.programs))
-    .map(g => ({ folder: g.folder, title: g.title, programs: g.programs.filter(p => p && isText(p.name)) }))
+    .map(g => ({
+      folder: g.folder,
+      title: g.title,
+      subtitle: isText(g.subtitle) ? g.subtitle : null,
+      // 写真（あるときだけ）。programs/ に置いたファイルの名前
+      image: typeof g.image === 'string' && /^[A-Za-z0-9._-]+\.(jpe?g|png|webp)$/i.test(g.image) ? g.image : null,
+      programs: g.programs.filter(p => p && isText(p.name)),
+    }))
     .filter(g => g.programs.length > 0);
 }
 
