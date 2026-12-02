@@ -6,6 +6,11 @@
 //   node tools/build.mjs <フォルダ名>            例: node tools/build.mjs example-class
 //   node tools/build.mjs sketches/<フォルダ名>
 //
+// フォルダ名だけを付けたときは、まず sketches/ を探し、無ければ移動先（D:\work\uiapduino-sketches\）を探す。
+// 移動先にあるフォルダは、動かさずにその場でビルドする（一度処理したフォルダを直して作り直すとき）。
+// 移動先のフォルダは、場所で指定してもよい（例: node tools/build.mjs D:\work\uiapduino-sketches\hidgraph）。
+// フォルダ名を付けないときに処理するのは、sketches/ にあるフォルダだけ。
+//
 // あるフォルダが止まっても、ほかのフォルダは続ける。最後に、止まったフォルダとその場所をまとめて出す。
 //
 // 置き方と .json の書き方は ADMIN.md を参照。処理の順番:
@@ -52,7 +57,7 @@ const MAX_PROGRAMS = 50;
 // 公開では .bin をサイトに <sketch>.bin で置く。非公開では .bin は暗号化の中に入る。
 const SKETCH = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/;
 const OPTIONS = /^[a-z0-9_]+=[A-Za-z0-9_.-]+(,[a-z0-9_]+=[A-Za-z0-9_.-]+)*$/;
-const TOP_KEYS = ['type', 'password', 'title', 'subtitle', 'image', 'programs'];
+const TOP_KEYS = ['type', 'password', 'title', 'subtitle', 'image', 'sourceOpen', 'programs'];
 // "image"（公開のトップページの行に出す写真）に使えるファイル
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -80,15 +85,33 @@ function isInside(child, parent) {
 
 // ── 1. 置いたフォルダと .json を確かめる ────────────────────────────
 
+const isDir = p => fs.existsSync(p) && fs.statSync(p).isDirectory();
+
+/**
+ * 処理するフォルダを決める。
+ * @returns {{src:string, inWork:boolean}} inWork が true なら、移動先にあるフォルダ（動かさずにビルドする）
+ */
 function resolveSource(arg) {
   if (!arg) fail('使い方: node tools/build.mjs <sketches/ に置いたフォルダ名>');
-  const src = /[\\/]/.test(arg) ? path.resolve(arg) : path.join(sketchesDir, arg);
-  if (path.dirname(src) !== sketchesDir) fail(`sketches/ の直下のフォルダを指定してください（${src}）`);
-  if (!fs.existsSync(src) || !fs.statSync(src).isDirectory()) fail(`フォルダがありません: ${src}`);
+  if (workDir === root || isInside(workDir, root)) fail(`移動先 ${workDir} がリポジトリの中にあります`);
+  let src;
+  if (/[\\/]/.test(arg)) {
+    src = path.resolve(arg);
+    const parent = path.dirname(src);
+    if (parent !== sketchesDir && parent !== workDir) {
+      fail(`sketches/ か ${workDir} の直下のフォルダを指定してください（${src}）`);
+    }
+  } else {
+    // sketches/ を先に探す。無ければ移動先を探す
+    src = path.join(sketchesDir, arg);
+    if (!isDir(src) && isDir(path.join(workDir, arg))) src = path.join(workDir, arg);
+  }
+  if (!isDir(src)) fail(`フォルダがありません: ${src}`);
+  if (path.dirname(src) === workDir) return { src, inWork: true };
   // sketches/ がコミットされない設定になっているか（.gitignore）
   const r = spawnSync('git', ['check-ignore', '-q', src], { cwd: root });
   if (r.status !== 0) fail('sketches/ が .gitignore で除外されていません。コミットされるおそれがあるので止めました。');
-  return src;
+  return { src, inWork: false };
 }
 
 /**
@@ -170,6 +193,9 @@ function readDefinition(src, folder) {
   }
   if (!isText(def.title, 200)) fail('title を書いてください');
   if (def.subtitle !== undefined && !isText(def.subtitle, 200)) fail('subtitle（見出しの下の小さな説明）は、空でない文字で書いてください');
+  if (def.sourceOpen !== undefined && typeof def.sourceOpen !== 'boolean') {
+    fail('sourceOpen（スケッチソースを最初から表示する）は、true か false で書いてください');
+  }
   let image = null;
   if (def.image !== undefined) {
     // 写真はトップページの一覧（公開のまとまりだけが並ぶ）に出すもの
@@ -243,7 +269,10 @@ function readDefinition(src, folder) {
       source: p.source === true,
     };
   });
-  return { isPublic, password: def.password, title: def.title, subtitle: def.subtitle, image, programs };
+  if (def.sourceOpen === true && !programs.some(p => p.source)) {
+    fail('sourceOpen が true ですが、"source": true のプログラムがありません');
+  }
+  return { isPublic, password: def.password, title: def.title, subtitle: def.subtitle, image, sourceOpen: def.sourceOpen === true, programs };
 }
 
 function readIndex() {
@@ -331,15 +360,17 @@ function ensureMovable(src) {
   fail(`フォルダ ${src} を移動できません。ほかのプログラムがこのフォルダかその中のファイルを開いています（エディター、ターミナルなど）。閉じてから、もう一度実行してください。`);
 }
 
+/** 前回の URL.txt（非公開のとき、ツールが書いたもの） */
+function readUrl(dir) {
+  const f = path.join(dir, URL_FILE);
+  return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim() : null;
+}
+
 function moveOut(src, folder) {
   const dest = path.join(workDir, folder);
   if (isInside(dest, root) || isInside(workDir, root)) fail(`移動先 ${workDir} がリポジトリの中にあります`);
   ensureMovable(src);
   // 前回の URL.txt。移動先から戻して作り直すときは移動元に、そのまま置き直したときは移動先にある
-  const readUrl = dir => {
-    const f = path.join(dir, URL_FILE);
-    return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim() : null;
-  };
   let oldUrl = readUrl(src);
 
   if (fs.existsSync(dest)) {
@@ -442,6 +473,8 @@ async function publishPublic(folder, def, built, dest) {
   const index = readIndex();
   const group = { folder, title: def.title, programs: [] };
   if (def.subtitle) group.subtitle = def.subtitle;
+  // スケッチソースを最初から表示する（書いたときだけ）
+  if (def.sourceOpen) group.sourceOpen = true;
   // 写真（書いたときだけ）。docs/programs/<フォルダ名>.<拡張子> に置く
   if (def.image) group.image = folder + path.extname(def.image).toLowerCase();
   const srcTexts = [];   // "source": true のプログラムのソース（docs/programs/<sketch>.src.json に書く中身）
@@ -500,6 +533,7 @@ async function publishPrivate(folder, def, built, dest, oldUrl) {
   const bundle = {
     title: def.title,
     subtitle: def.subtitle,
+    sourceOpen: def.sourceOpen,
     programs: def.programs.map((p, i) => ({
       name: p.name, description: p.description, info: p.info, board: p.boardId, bytes: built[i],
       sources: p.source ? readSources(dest, p) : undefined,
@@ -549,14 +583,23 @@ async function publishPrivate(folder, def, built, dest, oldUrl) {
 /** フォルダ 1 つ分を処理する */
 async function buildOne(arg) {
   movedTo = null;
-  const src = resolveSource(arg);
+  const { src, inWork } = resolveSource(arg);
+  if (inWork) movedTo = src;
   const folder = path.basename(src);
   const def = readDefinition(src, folder);
   if (def.isPublic) checkPublicNames(folder, def.programs);
   const cli = findCli();
 
-  const { dest, oldUrl } = moveOut(src, folder);
-  console.log(`移動しました: ${dest}`);
+  let dest, oldUrl;
+  if (inWork) {
+    // 移動先にあるフォルダは、動かさずにその場でビルドする
+    dest = src;
+    oldUrl = readUrl(src);
+    console.log(`移動先にあるフォルダをビルドします: ${dest}`);
+  } else {
+    ({ dest, oldUrl } = moveOut(src, folder));
+    console.log(`移動しました: ${dest}`);
+  }
 
   const built = def.programs.map(p => build(cli, dest, p));
   if (def.isPublic) await publishPublic(folder, def, built, dest);
@@ -591,7 +634,7 @@ async function main() {
       const msg = e && e.message ? e.message : String(e);
       console.error('エラー: ' + msg);
       const where = movedTo || path.join(sketchesDir, path.basename(arg));
-      if (movedTo) console.error(`フォルダは ${movedTo} に移動済みです。直したら sketches/ に戻して、もう一度実行してください。`);
+      if (movedTo) console.error(`フォルダは ${movedTo} にあります。そこで直して、もう一度実行してください（sketches/ に戻さなくてもかまいません）。`);
       results.push({ arg, ok: false, msg, where });
     }
   }

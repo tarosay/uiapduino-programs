@@ -82,7 +82,7 @@
       $('status').remove();
       const cards = appendProgramTiles($('programs'), group.programs.map((entry, i) => ({
         entry, program: undefined, message: '確認しています…', sources: sources[i],
-      })));
+      })), { sourceOpen: group.sourceOpen });
       group.programs.forEach((entry, i) => {
         loadBin('../', entry).then(
           program => cards[i].setProgram(program),

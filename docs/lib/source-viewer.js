@@ -23,14 +23,15 @@ function render(code, text) {
 }
 
 /**
+ * @param {{open?:boolean}} [options] open が true なら、最初からソースを表示しておく
  * @returns {{element:HTMLElement, setProgram:(name:string, sources:{name:string,text:string}[]) => void}}
  *   sources の先頭はメインの .ino
  */
-export function createSourceViewer() {
+export function createSourceViewer({ open = false } = {}) {
   let sources = [];
   let sketch = '';
   let active = 0;
-  let visible = false;
+  let visible = open;
   let tabButtons = [];
 
   const box = el('div', 'src');
@@ -43,16 +44,16 @@ export function createSourceViewer() {
   const actions = el('div', 'src-actions');
   const copyBtn = el('button', 'src-btn', 'コピー');
   const zipBtn = el('button', 'src-btn', 'ZIPダウンロード');
-  const toggleBtn = el('button', 'src-btn', '表示');
+  const toggleBtn = el('button', 'src-btn', visible ? '非表示' : '表示');
   for (const b of [copyBtn, zipBtn, toggleBtn]) b.type = 'button';
-  toggleBtn.setAttribute('aria-expanded', 'false');
+  toggleBtn.setAttribute('aria-expanded', String(visible));
   actions.append(copyBtn, zipBtn, toggleBtn);
   bar.append(tabs, actions);
 
   const pre = el('pre', 'src-code');
   const code = el('code');
   pre.append(code);
-  pre.hidden = true;
+  pre.hidden = !visible;
   wrap.append(bar, pre);
   box.append(wrap);
 

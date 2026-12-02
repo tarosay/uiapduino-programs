@@ -8,7 +8,7 @@
         {
           "sketch": "HidGraph",
           "name": "HidGraph（はずむボール・センサーなし）",
-          "description": "センサーなしで試せるデモです。ボールを落としてはずませる計算をして、高さを h[mm]:値 の形で送ります。\n床に当たった時の bounce と、落とし直す時の drop は印になります。",
+          "description": "センサーなしで、はずむボールの高さを送るデモです。",
           "info": [
             [
               "発表",
@@ -34,7 +34,7 @@
         {
           "sketch": "HidGraph_NeoPixel",
           "name": "HidGraph_NeoPixel（はずむボール＋NeoPixel の色）",
-          "description": "はずむボールと同じ計算を 4 倍のスローモーションで進めて高さを h[mm]:値 の形で送り、NeoPixel（WS2812B）の色でも高さを見せます。\n送る間隔は 50 ms のままです（1 m から床まで約 1.8 秒。「＋変化」で出る加速度は -613 mm/s² あたり）。\n床の 0 mm が青、1,000 mm が赤で、その間は 水色 → 緑 → 黄 と高さに比例して連続で変わります。\n配線: DIN → pin 8（PC6）※このピンに固定",
+          "description": "はずむボールの高さを、NeoPixel の色でも見せます（DIN → pin 8）。",
           "info": [
             [
               "発表",
@@ -60,7 +60,7 @@
         {
           "sketch": "HidGraph_HC-SR04",
           "name": "HidGraph_HC-SR04（超音波距離センサー）",
-          "description": "HC-SR04（超音波距離センサー）で測った距離を、50 ms ごとに dist[mm]:値 の形で送ります。\n反射が返ってこなかった時は nodata を送り、印になります。\n配線: TRIG → PC1、ECHO → PC2",
+          "description": "超音波距離センサーで測った距離を送ります（TRIG → PC1、ECHO → PC2）。",
           "info": [
             [
               "発表",
@@ -86,7 +86,7 @@
         {
           "sketch": "HidGraph_TOF_L1",
           "name": "HidGraph_TOF_L1（TOF 距離センサー VL53L1X）",
-          "description": "VL53L1X（TOF 距離センサー）で測った距離を、100 ms ごとに dist[mm]:値 の形で送ります。\n測れなかった時は nodata を送り、印になります。\nI2C は Wiremin を使い、センサーのライブラリは同じフォルダの VL53L1Xmin.h です。\n配線: SDA → PC1、SCL → PC2",
+          "description": "TOF 距離センサーで測った距離を送ります（SDA → PC1、SCL → PC2）。",
           "info": [
             [
               "発表",
@@ -111,6 +111,7 @@
         }
       ],
       "subtitle": "令和8年度 和歌山県高等学校理科研究大会",
+      "sourceOpen": true,
       "image": "hidgraph.jpg"
     }
   ]

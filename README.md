@@ -18,7 +18,7 @@
 3. 使いたいプログラムの「UIAPduino に書き込む」ボタンを押します。機器の選択画面が表示されたら「32V003」を選びます。
 4. 「書き込みが完了しました」と表示されたら終わりです。UIAPduino がプログラムで動き始めます。
 
-書き込めるのは、WebHID が使える Chrome または Edge（Windows 11・Mac・Linux・Chromebook・Android）です。
+書き込めるのは、WebHID が使える Chrome または Edge（Windows 11・Mac・Linux・Chromebook）と、Android 17 以降の Chrome です。
 それ以外の環境（Firefox・Safari・iPhone・iPad など）で開くと、ページの上に注意書きが出て、書き込みボタンは押せなくなります。
 判定はブラウザの名前ではなく、WebHID が実際に使えるかどうかで行います（名前は案内の文を変えるためだけに使います）。
 

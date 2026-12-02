@@ -24,6 +24,8 @@ export async function loadGroups(base) {
       folder: g.folder,
       title: g.title,
       subtitle: isText(g.subtitle) ? g.subtitle : null,
+      // スケッチソースを最初から表示するか
+      sourceOpen: g.sourceOpen === true,
       // 写真（あるときだけ）。programs/ に置いたファイルの名前
       image: typeof g.image === 'string' && /^[A-Za-z0-9._-]+\.(jpe?g|png|webp)$/i.test(g.image) ? g.image : null,
       programs: g.programs.filter(p => p && isText(p.name)),

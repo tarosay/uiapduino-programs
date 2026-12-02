@@ -170,7 +170,7 @@
       const box = $('programs');
       appendProgramTiles(box, bundle.programs.map(p => ({
         entry: p, program: { name: p.name, board: p.board, bytes: p.bytes }, sources: p.sources,
-      })));
+      })), { sourceOpen: bundle.sourceOpen });
       box.append(createHowTo());
       $('bundle').hidden = false;
       showQr(password);

@@ -3,6 +3,7 @@
 //
 // ソースのあるタイルを選ぶと（書き込みボタンを押したときも）、ソースの欄がそのプログラムに切り替わる。
 // 最初は、ソースのある先頭のタイルを選んでおく。ソースのあるプログラムが 1 本もなければ、欄は出さない。
+// ソースの欄は、最初は閉じている（options.sourceOpen が true なら開いている）。
 
 import { createProgramCard } from './program-card.js';
 import { createSourceViewer } from './source-viewer.js';
@@ -11,14 +12,15 @@ import { createSourceViewer } from './source-viewer.js';
  * @param {HTMLElement} box 並べる場所
  * @param {{entry:object, program?:object|null, message?:string, sources?:{name:string,text:string}[]}[]} list
  *   entry は表示する内容（createProgramCard と同じ）。program は書き込むもの（後から card.setProgram で入れてもよい）
+ * @param {{sourceOpen?:boolean}} [options] sourceOpen が true なら、スケッチソースを最初から表示する
  * @returns {HTMLElement[]} タイル（list と同じ順）
  */
-export function appendProgramTiles(box, list) {
+export function appendProgramTiles(box, list, { sourceOpen = false } = {}) {
   const tiles = document.createElement('div');
   tiles.className = 'tiles';
   box.append(tiles);
 
-  const viewer = list.some(x => x.sources) ? createSourceViewer() : null;
+  const viewer = list.some(x => x.sources) ? createSourceViewer({ open: sourceOpen }) : null;
   const cards = [];
   const choose = (card, x) => {
     for (const c of cards) {

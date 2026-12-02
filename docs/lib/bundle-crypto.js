@@ -206,6 +206,7 @@ async function checkPayload(payload) {
   if (!payload || typeof payload !== 'object') throw new BundleError('content', '中身の形が違います');
   if (!isNonEmptyString(payload.title, 200)) throw new BundleError('content', 'title がありません');
   if (payload.subtitle !== undefined && !isNonEmptyString(payload.subtitle, 200)) throw new BundleError('content', 'subtitle の形が違います');
+  if (payload.sourceOpen !== undefined && payload.sourceOpen !== true) throw new BundleError('content', 'sourceOpen の形が違います');
   const list = payload.programs;
   if (!Array.isArray(list) || list.length === 0 || list.length > MAX_PROGRAMS) {
     throw new BundleError('content', `programs は 1〜${MAX_PROGRAMS} 件にしてください`);
@@ -235,12 +236,12 @@ async function checkPayload(payload) {
       board: p.board, bytes, size: p.size, sha256: p.sha256, sources,
     });
   }
-  return { title: payload.title, subtitle: payload.subtitle, programs };
+  return { title: payload.title, subtitle: payload.subtitle, sourceOpen: payload.sourceOpen === true, programs };
 }
 
 /**
  * 限定教材を暗号化する（管理者の PC で tools/build.mjs から使う）。
- * @param {{title:string, programs:{name,description?,info?,board,bytes:Uint8Array,sources?:{name,text}[]}[]}} bundle
+ * @param {{title:string, subtitle?:string, sourceOpen?:boolean, programs:{name,description?,info?,board,bytes:Uint8Array,sources?:{name,text}[]}[]}} bundle
  * @param {string} password
  * @param {string} id
  * @returns {Promise<object>} open/data/<id>.json に書く内容
@@ -252,6 +253,7 @@ export async function encryptBundle(bundle, password, id, iterations = PBKDF2_IT
   }
   const payload = { title: bundle.title, programs: [] };
   if (bundle.subtitle) payload.subtitle = bundle.subtitle;
+  if (bundle.sourceOpen) payload.sourceOpen = true;
   for (const p of bundle.programs || []) {
     const q = { name: p.name };
     if (p.description !== undefined) q.description = p.description;

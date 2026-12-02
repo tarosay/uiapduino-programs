@@ -4,7 +4,7 @@
 // 「https で開いているか」で決める（tarosay/uiap-hid-web の各ページと同じ）。
 // 名前（userAgent）は、案内の文を環境に合わせて変えるためだけに使う。
 
-const SUPPORTED_TEXT = '書き込めるのは、Chrome または Edge（Windows 11・Mac・Linux・Chromebook・Android）です。';
+const SUPPORTED_TEXT = '書き込めるのは、Chrome または Edge（Windows 11・Mac・Linux・Chromebook）と、Android 17 以降の Chrome です。';
 
 function detectEnv() {
   const ua = navigator.userAgent || '';
@@ -38,7 +38,8 @@ export function getEnvProblem() {
   if (env.isAndroid) {
     return {
       reason: 'この Android のブラウザでは書き込めません。',
-      hint: 'Android の Chrome は、ふだんの設定では WebHID を使えません。パソコンか Chromebook の Chrome または Edge で開くのが確実です。',
+      // Chrome 158 から、Android 17 以降の Chrome で WebHID が使える
+      hint: 'Android で書き込めるのは、Android 17 以降の Chrome です。Chrome を最新の版にしてください。Android 16 以前のときは、パソコンか Chromebook の Chrome または Edge で開いてください。',
     };
   }
   if (env.isFirefox) {
