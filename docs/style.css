@@ -106,7 +106,7 @@ input, button {
   border-radius: .4rem;
 }
 button { background: #146754; color: white; cursor: pointer; }
-button:disabled { background: #dae5df; color: #44564e; cursor: default; }
+button:disabled { background: #fbe2bd; color: #6b5530; cursor: default; }
 .status { min-height: 1.7em; }
 .ok { color: #146754; font-weight: bold; }
 .warn { color: #8a5a00; }
@@ -273,7 +273,7 @@ footer { margin: auto; padding: 0 1.2rem 2rem; font-size: .9rem; color: #44564e;
   font-weight: 650;
 }
 .page-group .writer button:hover:not(:disabled) { background: #ffba59; color: #10343a; }
-.page-group .writer button:disabled { background: #dae5df; color: #44564e; }
+.page-group .writer button:disabled { background: #fbe2bd; color: #6b5530; }
 .page-group .src h3 { font-size: 16px; font-weight: 700; color: #092f34; }
 .page-group .src-wrap { border-color: #bfd0cc; }
 .page-group .howto { margin-top: 1.5rem; padding-top: 13px; border-top: 1px solid #bfd0cc; color: #092f34; }
@@ -293,6 +293,6 @@ footer { margin: auto; padding: 0 1.2rem 2rem; font-size: .9rem; color: #44564e;
 .page-open #qr-copy { border: 0; border-radius: 6px; background: #ffaa38; color: #10343a; font-weight: 650; }
 .page-open #unlock button:hover:not(:disabled),
 .page-open #qr-copy:hover { background: #ffba59; color: #10343a; }
-.page-open #unlock button:disabled { background: #dae5df; color: #44564e; }
+.page-open #unlock button:disabled { background: #fbe2bd; color: #6b5530; }
 .page-open #bundle { margin-bottom: 1.5rem; }
 [hidden] { display: none !important; }
