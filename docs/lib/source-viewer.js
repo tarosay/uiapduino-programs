@@ -1,4 +1,5 @@
 // スケッチのソースの表示（ファイルごとのタブ・表示／非表示・コピー・ZIP ダウンロード）。
+// 表示／非表示は、ボタンのほか、タブのダブルクリックでも切り替える。
 // 作りは uiap-hid-web の HID Graph の「スケッチソース」に合わせている。
 // ページに 1 つだけ置き、setProgram で出すプログラムを切り替える。
 // 中身はすべて textContent で入れる（ソースに < や & があっても、そのまま文字として出す）。
@@ -76,6 +77,8 @@ export function createSourceViewer({ open = false } = {}) {
       b.type = 'button';
       b.setAttribute('role', 'tab');
       b.addEventListener('click', () => select(i));
+      // タブをダブルクリックしても、表示／非表示を切り替える
+      b.addEventListener('dblclick', toggle);
       return b;
     });
     tabs.replaceChildren(...tabButtons);
@@ -84,13 +87,14 @@ export function createSourceViewer({ open = false } = {}) {
     select(0);
   }
 
-  toggleBtn.addEventListener('click', () => {
+  function toggle() {
     visible = !visible;
     if (visible) render(code, sources[active].text);
     pre.hidden = !visible;
     toggleBtn.textContent = visible ? '非表示' : '表示';
     toggleBtn.setAttribute('aria-expanded', String(visible));
-  });
+  }
+  toggleBtn.addEventListener('click', toggle);
 
   copyBtn.addEventListener('click', async () => {
     try {
