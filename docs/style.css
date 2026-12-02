@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: #f3f7f5;
+  background: #faf7ef;
   color: #193a32;
   font: 16px/1.7 system-ui, sans-serif;
 }
@@ -46,7 +46,9 @@ h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.3; margin: 0 0 .8rem;
   padding: clamp(40px, 4.8vw, 74px) 1.2rem;
 }
 .hero h1 { font-size: clamp(34px, 4.8vw, 68px); font-weight: 700; line-height: 1.24; letter-spacing: -.055em; margin: 0; }
-.hero h1 em { color: #8ceeed; font-style: normal; }
+.hero h1 em { color: #ffaa38; font-style: normal; }
+/* まとまりのページとパスワードのページは、見出し（まとまりの名前）全体を橙にする */
+.page-group .hero h1 { color: #ffaa38; }
 .hero .lead { max-width: 42em; margin: 19px 0 0; color: #e1efeb; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.9; }
 .visual {
   position: relative;
@@ -165,12 +167,12 @@ button:disabled { background: #dae5df; color: #44564e; cursor: default; }
   grid-column: 1 / -1;
   padding: 10px 16px;
   border-radius: 6px;
-  background: #092f34;
-  color: white;
+  background: #ffaa38;
+  color: #10343a;
   font-weight: 650;
   text-align: center;
 }
-.group-tile:hover .go { background: #007b7e; }
+.group-tile:hover .go { background: #ffba59; color: #10343a; }
 .group-tile.targeted { border-color: #007b7e; box-shadow: 0 0 0 2px #007b7e inset; }
 
 /* プログラムをタイルにして並べる（パスワード付きのページ・まとまりのページ） */
@@ -233,20 +235,20 @@ button:disabled { background: #dae5df; color: #44564e; cursor: default; }
 }
 .src-code code {
   font-family: Consolas, 'Cascadia Code', 'Courier New', monospace;
-  font-size: .82rem;
+  font-size: .95rem;
   line-height: 1.6;
   white-space: pre;
-  color: #434f54;
+  color: #343d41;
 }
-.sk-comment  { color: #95a5a6cc; font-style: italic; }
-.sk-keyword  { color: #00979d; }
-.sk-char     { color: #00979d; }
-.sk-control  { color: #728e00; }
-.sk-preproc  { color: #728e00; }
-.sk-func     { color: #d35400; }
-.sk-string   { color: #005c5f; }
-.sk-number   { color: #005c5f; }
-.sk-constant { color: #005c5f; }
+.sk-comment  { color: #545a5a; }
+.sk-keyword  { color: #006367; }
+.sk-char     { color: #006367; }
+.sk-control  { color: #4e6000; }
+.sk-preproc  { color: #4e6000; }
+.sk-func     { color: #973c00; }
+.sk-string   { color: #00484b; }
+.sk-number   { color: #00484b; }
+.sk-constant { color: #00484b; }
 footer { margin: auto; padding: 0 1.2rem 2rem; font-size: .9rem; color: #44564e; }
 
 /* 公開のまとまりのページ（group/）: トップページを参考にした見た目 */
@@ -266,11 +268,11 @@ footer { margin: auto; padding: 0 1.2rem 2rem; font-size: .9rem; color: #44564e;
   padding: 10px 16px;
   border: 0;
   border-radius: 6px;
-  background: #092f34;
-  color: white;
+  background: #ffaa38;
+  color: #10343a;
   font-weight: 650;
 }
-.page-group .writer button:hover:not(:disabled) { background: #007b7e; }
+.page-group .writer button:hover:not(:disabled) { background: #ffba59; color: #10343a; }
 .page-group .writer button:disabled { background: #dae5df; color: #44564e; }
 .page-group .src h3 { font-size: 16px; font-weight: 700; color: #092f34; }
 .page-group .src-wrap { border-color: #bfd0cc; }
@@ -288,9 +290,9 @@ footer { margin: auto; padding: 0 1.2rem 2rem; font-size: .9rem; color: #44564e;
 }
 .page-open section h2 { font-family: "Segoe UI", "Yu Gothic UI", sans-serif; font-size: 20px; font-weight: 700; }
 .page-open #unlock button,
-.page-open #qr-copy { border: 0; border-radius: 6px; background: #092f34; color: white; font-weight: 650; }
+.page-open #qr-copy { border: 0; border-radius: 6px; background: #ffaa38; color: #10343a; font-weight: 650; }
 .page-open #unlock button:hover:not(:disabled),
-.page-open #qr-copy:hover { background: #007b7e; }
+.page-open #qr-copy:hover { background: #ffba59; color: #10343a; }
 .page-open #unlock button:disabled { background: #dae5df; color: #44564e; }
 .page-open #bundle { margin-bottom: 1.5rem; }
 [hidden] { display: none !important; }
