@@ -46,7 +46,7 @@ docs/                         ← GitHub Pages で公開する部分（main ブ�
   programs/<sketch>.src.json  ← 公開プログラムのソース（"source": true のときだけ）
   programs/<フォルダ名>.jpg など ← トップページの行に出す写真（"image" を書いたときだけ）
   style.css
-  icons/                      ← ファビコン（favicon.ico）とホーム画面用の絵（apple-touch-icon.png・icon-192.png・icon-512.png）
+  icons/                      ← ファビコン（favicon.ico）とホーム画面用の絵（apple-touch-icon.png・icon-192.png・icon-512.png）、X などでリンクしたときのカードの画像（ogp.png）
   lib/
     boards.js                 ← 対象ボードの一覧（ビルドに使うボード、書き込みモードの USB の番号など）
     bundle-crypto.js          ← パスワード付きのプログラムの暗号化・復号（ブラウザとツールで共通）
