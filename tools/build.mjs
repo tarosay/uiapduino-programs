@@ -23,6 +23,7 @@
 //        ・移動先のファイルがすべて移動元にもある … 上書きする
 //        ・移動先にだけあるファイルがある        … 止めて、その一覧を出す（このツールが作る URL.txt は除く）
 //   3. programs の .ino を arduino-cli でビルドし、.bin が Flash に収まるかを確かめる
+//      "bin" を書いたプログラムはビルドせず、用意した .bin をそのまま使う（Flash に収まるかは同じく確かめる）
 //   4. type が public  … docs/programs/ に .bin を置き、トップページの一覧（index.json）に登録する
 //      type が private … 暗号化して docs/open/data/<ID>.json を作り、専用 URL を移動先の URL.txt に書く
 //
@@ -61,7 +62,9 @@ const TOP_KEYS = ['type', 'password', 'title', 'subtitle', 'image', 'sourceOpen'
 // "image"（公開のトップページの行に出す写真）に使えるファイル
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-const PROGRAM_KEYS = ['sketch', 'name', 'description', 'board', 'options', 'info', 'source'];
+const PROGRAM_KEYS = ['sketch', 'name', 'description', 'board', 'options', 'info', 'source', 'bin'];
+// "bin"（用意した .bin のファイル名。外側のフォルダから数え、下のフォルダは / で区切る）の 1 段分
+const BIN_PART = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 // "source": true のとき、暗号化の中に入れるソースの拡張子
 const SOURCE_EXT = /\.(ino|h|hpp|c|cpp)$/;
 
@@ -227,8 +230,28 @@ function readDefinition(src, folder) {
     // 大文字と小文字だけが違う名前も同じとみなす（Windows では同じフォルダ・同じ .bin になるため）
     if (seen.has(p.sketch.toLowerCase())) fail(`sketch「${p.sketch}」が 2 回書いてあります（大文字と小文字の違いは区別しません）`);
     seen.add(p.sketch.toLowerCase());
-    const ino = path.join(src, p.sketch, p.sketch + '.ino');
-    if (!fs.existsSync(ino)) fail(`${at}: ${path.join(p.sketch, p.sketch + '.ino')} がありません`);
+    if (p.source !== undefined && typeof p.source !== 'boolean') fail(`${at}の source は true か false で書いてください`);
+
+    // "bin" を書いたプログラムは、ビルドせずにその .bin を使う
+    let bin = null;
+    if (p.bin !== undefined) {
+      if (typeof p.bin !== 'string' || !/\.bin$/i.test(p.bin) || !p.bin.split('/').every(s => BIN_PART.test(s))) {
+        fail(`${at}の bin は、.json と同じフォルダから数えた .bin のファイル名で書いてください（例: "${p.sketch}.bin"。下のフォルダは / で区切る。英数字と _ . - だけ）`);
+      }
+      const binPath = path.join(src, ...p.bin.split('/'));
+      if (!isInside(binPath, src) || !fs.existsSync(binPath) || !fs.statSync(binPath).isFile()) {
+        fail(`${at}の bin に書いた ${p.bin} がフォルダにありません`);
+      }
+      if (p.options !== undefined) fail(`${at}: bin を書いたプログラムはビルドしないので、options は使いません。options を消してください`);
+      bin = p.bin;
+    }
+    // .ino はビルドするとき、またはソースを見せるときに要る
+    if (bin === null || p.source === true) {
+      const ino = path.join(src, p.sketch, p.sketch + '.ino');
+      if (!fs.existsSync(ino)) {
+        fail(`${at}: ${path.join(p.sketch, p.sketch + '.ino')} がありません${bin !== null ? '（"source": true でソースを見せるには、.ino のフォルダが要ります）' : ''}`);
+      }
+    }
 
     if (!isText(p.name, 200)) fail(`${at}に name を書いてください`);
     let description;
@@ -262,11 +285,11 @@ function readDefinition(src, folder) {
       try { info = checkInfo(pairs, at); }
       catch { fail(`${at}の info は、見出しも中身も空でない文字で書いてください（リンクにするときは { "text": …, "url": … }）`); }
     }
-    if (p.source !== undefined && typeof p.source !== 'boolean') fail(`${at}の source は true か false で書いてください`);
     return {
       sketch: p.sketch, name: p.name, description, info, boardId, board,
       fqbn: board.fqbn + (p.options ? ':' + p.options : ''),
       source: p.source === true,
+      bin,
     };
   });
   if (def.sourceOpen === true && !programs.some(p => p.source)) {
@@ -434,15 +457,27 @@ function build(cli, dest, p) {
     }
     const binPath = path.join(outDir, p.sketch + '.ino.bin');
     if (!fs.existsSync(binPath)) throw new Error(`${p.sketch} の .bin ができていません`);
-    const bytes = new Uint8Array(fs.readFileSync(binPath));
     // arduino-cli の表示は .init の分だけ少なく出るので、大きさは .bin で判断する
-    if (bytes.length === 0 || bytes.length > p.board.flashSize) {
-      throw new Error(`${p.sketch} の .bin は ${bytes.length} バイトで、${p.board.label} に書き込める ${p.board.flashSize} バイトを超えています`);
-    }
-    return bytes;
+    return checkBinSize(p, new Uint8Array(fs.readFileSync(binPath)));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+/** .bin が空でなく、ボードの Flash に収まるかを確かめる */
+function checkBinSize(p, bytes) {
+  if (bytes.length === 0) throw new Error(`${p.sketch} の .bin が 0 バイトです`);
+  if (bytes.length > p.board.flashSize) {
+    throw new Error(`${p.sketch} の .bin は ${bytes.length} バイトで、${p.board.label} に書き込める ${p.board.flashSize} バイトを超えています`);
+  }
+  return bytes;
+}
+
+/** "bin" を書いたプログラム: ビルドせず、用意した .bin を読む */
+function readBin(dest, p) {
+  console.log(`用意した .bin を使います: ${p.sketch}（${p.bin}）`);
+  if (p.source) console.log('  ソースからはビルドしていません。ページに出すソースと .bin が合っているかは確かめていません');
+  return checkBinSize(p, new Uint8Array(fs.readFileSync(path.join(dest, ...p.bin.split('/')))));
 }
 
 /**
@@ -588,7 +623,8 @@ async function buildOne(arg) {
   const folder = path.basename(src);
   const def = readDefinition(src, folder);
   if (def.isPublic) checkPublicNames(folder, def.programs);
-  const cli = findCli();
+  // arduino-cli は、ビルドするプログラムがあるときだけ要る
+  const cli = def.programs.some(p => p.bin === null) ? findCli() : null;
 
   let dest, oldUrl;
   if (inWork) {
@@ -601,7 +637,7 @@ async function buildOne(arg) {
     console.log(`移動しました: ${dest}`);
   }
 
-  const built = def.programs.map(p => build(cli, dest, p));
+  const built = def.programs.map(p => p.bin !== null ? readBin(dest, p) : build(cli, dest, p));
   if (def.isPublic) await publishPublic(folder, def, built, dest);
   else await publishPrivate(folder, def, built, dest, oldUrl);
 }
