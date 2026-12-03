@@ -33,6 +33,44 @@
 管理者は、`.ino` と設定の `.json` をリポジトリの `sketches/`（コミットしないフォルダ）に置き、`tools/build.mjs` を実行します。ビルドからサイトへの登録・暗号化までを、このツールが行います。
 手順は [ADMIN.md](./ADMIN.md) にあります。
 
+## プログラムを足してもらうとき
+
+このリポジトリを fork すると、だれでも同じツールでプログラムを載せられます。
+
+- **公開のプログラム** … 自分でビルドして、プルリクエストで送ってください。
+- **パスワード付きのプログラム** … プルリクエストでは受け付けません。fork した自分のリポジトリの GitHub Pages で配ってください。
+
+### 準備
+
+1. このリポジトリを fork して、手元に clone します。
+2. Node.js 20 以降を入れます。ソースからビルドするときは、Arduino IDE と UIAP_HID のボードパッケージも入れます（[ADMIN.md](./ADMIN.md) の「必要なもの」）。用意した `.bin` だけを載せるときは要りません。
+3. ツールは、処理したフォルダを `D:\work\uiapduino-sketches\` へ移します。ほかの場所にしたいときは、環境変数 `UIAPDUINO_SKETCHES_DIR` に書きます。
+   arduino-cli が Windows の Arduino IDE の場所にないとき（Mac・Linux など）は、環境変数 `ARDUINO_CLI` に arduino-cli の場所を書きます。
+
+### 公開のプログラムを送る
+
+プルリクエストのブランチは、このリポジトリの `main` から作ります。自分の fork の `main` から作ると、パスワード付きのプログラムのファイルが混ざるおそれがあります。
+
+```
+git remote add upstream https://github.com/tarosay/uiapduino-programs.git
+git fetch upstream
+git switch -c add-<まとまりの名前> upstream/main
+```
+
+1. `sketches/` にフォルダを置き、`node tools/build.mjs <フォルダ名>` を実行します（置き方と `.json` の書き方は [ADMIN.md](./ADMIN.md)）。
+2. `docs/programs/` の変更だけをコミットし、自分の fork に push して、プルリクエストを送ります。
+   `docs/open/data/` のファイル（パスワード付きのプログラム）は入れないでください。
+
+### パスワード付きのプログラムを、自分の fork で配る
+
+1. fork したリポジトリの Settings → Pages で、`main` ブランチの `/docs` を公開します。
+2. 自分の fork の `main` で、`sketches/` にフォルダを置いて `node tools/build.mjs <フォルダ名>` を実行します。
+   専用 URL は、自分の fork の GitHub Pages の URL（`https://<名前>.github.io/<リポジトリ名>/open/?id=<ID>`）になります。ツールが git の `origin` から決め、移動先のフォルダの `URL.txt` に書きます。
+3. `docs/open/data/<ID>.json` をコミットして、自分の fork に push します。
+4. 配る相手に、専用 URL とパスワードを伝えます。
+
+fork も公開リポジトリなので、暗号化したファイルはだれでも取り出せます。守っているのはパスワードです。パスワードは [ADMIN.md](./ADMIN.md) の「パスワードの決め方」に沿って決めてください。
+
 ## ファイルの構成
 
 ```
@@ -64,7 +102,7 @@ docs/                         ← GitHub Pages で公開する部分（main ブ�
 tools/
   build.mjs                   ← sketches/ に置いたフォルダをビルドして、公開の登録か暗号化をする
 sketches/                     ← 管理者がプログラムを置く場所（.gitignore で除外。コミットしない）
-templates/                    ← sketches/ に置くフォルダのひな型（公開用・非公開用）
+templates/                    ← sketches/ に置くフォルダのひな型（公開用・非公開用・用意した .bin を使う公開用）
 ADMIN.md                      ← 管理者向けの手順
 ```
 

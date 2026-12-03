@@ -32,6 +32,7 @@
 // 環境変数（ふつうは要らない）:
 //   UIAPDUINO_SKETCHES_DIR … 移動先（既定: D:\work\uiapduino-sketches）
 //   ARDUINO_CLI            … arduino-cli.exe の場所（既定: Arduino IDE に入っているもの）
+//   UIAPDUINO_SITE_URL     … サイトのトップの URL（既定: git の origin から作る GitHub Pages の URL。非公開の専用 URL に使う）
 
 import fs from 'fs';
 import os from 'os';
@@ -49,7 +50,6 @@ const workDir = path.resolve(process.env.UIAPDUINO_SKETCHES_DIR || 'D:\\work\\ui
 const programsDir = path.join(root, 'docs', 'programs');
 const indexPath = path.join(programsDir, 'index.json');
 const openDir = path.join(root, 'docs', 'open', 'data');
-const OPEN_URL = 'https://tarosay.github.io/uiapduino-programs/open/';
 const URL_FILE = 'URL.txt';
 
 const DEFAULT_BOARD = 'uiapduino-ch32v003';
@@ -384,6 +384,32 @@ function ensureMovable(src) {
 }
 
 /** 前回の URL.txt（非公開のとき、ツールが書いたもの） */
+/**
+ * 非公開のページ（open/）の URL を決める。fork したリポジトリでは、その fork の GitHub Pages になる。
+ * UIAPDUINO_SITE_URL があればそれを使い、無ければ git の origin（github.com/<名前>/<リポジトリ>）から作る。
+ */
+function openPageUrl() {
+  let site = process.env.UIAPDUINO_SITE_URL;
+  if (site) {
+    if (!/^https:\/\/[^\s?#]+$/.test(site)) fail('UIAPDUINO_SITE_URL は https:// で始まるサイトのトップの URL にしてください');
+    if (!site.endsWith('/')) site += '/';
+    return site + 'open/';
+  }
+  const r = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8' });
+  const origin = r.status === 0 ? r.stdout.trim() : '';
+  // git@github.com:<名前>/<リポジトリ>.git ・ https://github.com/<名前>/<リポジトリ>(.git) ・ ssh://git@github.com/<名前>/<リポジトリ>.git
+  const m = /^(?:git@github\.com:|(?:https|ssh):\/\/(?:[^@/]+@)?github\.com\/)([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(origin);
+  if (!m) {
+    fail(`git の origin から GitHub Pages の URL を決められません（origin: ${origin || 'なし'}）。`
+      + '環境変数 UIAPDUINO_SITE_URL にサイトのトップの URL を書いてください（例: https://<名前>.github.io/uiapduino-programs/）');
+  }
+  const owner = m[1].toLowerCase();
+  const repo = m[2];
+  // <名前>.github.io という名前のリポジトリは、サイトのトップがそのまま https://<名前>.github.io/ になる
+  const top = repo.toLowerCase() === `${owner}.github.io` ? `https://${owner}.github.io/` : `https://${owner}.github.io/${repo}/`;
+  return top + 'open/';
+}
+
 function readUrl(dir) {
   const f = path.join(dir, URL_FILE);
   return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim() : null;
@@ -564,7 +590,7 @@ async function publishPublic(folder, def, built, dest) {
   for (const b of removed) console.log(`  削除: docs/programs/${b}`);
 }
 
-async function publishPrivate(folder, def, built, dest, oldUrl) {
+async function publishPrivate(folder, def, built, dest, oldUrl, openUrl) {
   const bundle = {
     title: def.title,
     subtitle: def.subtitle,
@@ -597,7 +623,7 @@ async function publishPrivate(folder, def, built, dest, oldUrl) {
 
   fs.mkdirSync(openDir, { recursive: true });
   fs.writeFileSync(path.join(openDir, id + '.json'), text);
-  const url = `${OPEN_URL}?id=${id}`;
+  const url = `${openUrl}?id=${id}`;
   fs.writeFileSync(path.join(dest, URL_FILE), url + '\n');
 
   console.log(`書き出しました: docs/open/data/${id}.json`);
@@ -625,6 +651,8 @@ async function buildOne(arg) {
   if (def.isPublic) checkPublicNames(folder, def.programs);
   // arduino-cli は、ビルドするプログラムがあるときだけ要る
   const cli = def.programs.some(p => p.bin === null) ? findCli() : null;
+  // 非公開の専用 URL は、このリポジトリ（fork なら fork）の GitHub Pages にする。決められなければ動かす前に止める
+  const openUrl = def.isPublic ? null : openPageUrl();
 
   let dest, oldUrl;
   if (inWork) {
@@ -639,7 +667,7 @@ async function buildOne(arg) {
 
   const built = def.programs.map(p => p.bin !== null ? readBin(dest, p) : build(cli, dest, p));
   if (def.isPublic) await publishPublic(folder, def, built, dest);
-  else await publishPrivate(folder, def, built, dest, oldUrl);
+  else await publishPrivate(folder, def, built, dest, oldUrl, openUrl);
 }
 
 /** sketches/ の直下にあるフォルダの名前（名前順） */

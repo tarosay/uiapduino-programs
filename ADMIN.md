@@ -4,6 +4,15 @@
 例に出てくる名前・パスワードは、すべて架空のものです。
 
 必要なもの: Node.js 20 以降、Arduino IDE（中の arduino-cli と UIAP_HID のボードパッケージを使います）。
+`"bin"`（下の「用意した .bin を使う」）だけのまとまりは、ビルドしないので Arduino IDE は要りません。
+
+UIAP_HID のボードパッケージは、Arduino IDE の「ファイル → 基本設定 → 追加のボードマネージャの URL」に次の URL を足し、ボードマネージャから入れます。
+
+```
+https://raw.githubusercontent.com/tarosay/board_manager_files/main/package_uiap_hid_index.json
+```
+
+fork したリポジトリで使うときは、[README の「プログラムを足してもらうとき」](./README.md#プログラムを足してもらうとき)も読んでください。
 
 ---
 
@@ -225,6 +234,7 @@ sketches/
 公開リポジトリに入るのは、この暗号化したファイルだけです。
 
 専用 URL は `https://tarosay.github.io/uiapduino-programs/open/?id=<ID>` です。
+fork したリポジトリでは、その fork の GitHub Pages の URL（`https://<名前>.github.io/<リポジトリ名>/open/?id=<ID>`）になります。ツールが git の `origin` から決めます。
 配る相手には、**専用 URL** と **パスワード** を伝えてください。
 
 URL の後ろに `#password=<パスワード>` を付けると、パスワードを入力しなくても開けます。
