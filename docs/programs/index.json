@@ -29,7 +29,7 @@
           "size": 6100,
           "sha256": "34d399e0f2a626bc316ccab1faac1e5bd2e283cb802ebcced1e49141a5cdeddc",
           "src": "HidGraph.src.json",
-          "srcSha256": "5bd095ba32af980634f83318744798673520cbf872ab27573447fc8661a97cb7"
+          "srcSha256": "8889a9b023f779ffb64707296d5081bc8829e3ab6d0c2de30b385e51f82502c6"
         },
         {
           "sketch": "HidGraph_NeoPixel",
@@ -55,12 +55,12 @@
           "size": 6752,
           "sha256": "5f532a981c990760d6bb3f3dcb0d5e56d907edc8197141b3c0bbd114d431cc00",
           "src": "HidGraph_NeoPixel.src.json",
-          "srcSha256": "0e725714cea5dbb403d33c3feed4fd5cd339bbf6157f84d54f5d566d94bba405"
+          "srcSha256": "84b48fad9f278976e4bb1f31d7f372fd64d44ec37495ec0ad9b9dac130f1c0af"
         },
         {
           "sketch": "HidGraph_HC-SR04",
           "name": "HidGraph_HC-SR04（超音波距離センサー）",
-          "description": "超音波距離センサーで測った距離を送ります（TRIG → PC1、ECHO → PC2）。",
+          "description": "超音波距離センサーで測った距離を送ります（TRIG → pin 5、ECHO → pin 11）。",
           "info": [
             [
               "発表",
@@ -81,12 +81,12 @@
           "size": 7888,
           "sha256": "dbec5ba2040b023751ad71e517c142516cf1823931e792edf9b1d4fdd8f923d4",
           "src": "HidGraph_HC-SR04.src.json",
-          "srcSha256": "5428feefc1f391535cf874190dcf9bd0174cf10ebc07314c67a231bd500a682c"
+          "srcSha256": "a772a63d294d94625f3fe2060abbff6af52a3aac40ab8d35a4b4257ea3cf8d45"
         },
         {
           "sketch": "HidGraph_TOF_L1",
           "name": "HidGraph_TOF_L1（TOF 距離センサー VL53L1X）",
-          "description": "TOF 距離センサーで測った距離を送ります（SDA → PC1、SCL → PC2）。",
+          "description": "TOF 距離センサーで測った距離を送ります（SDA → pin 3、SCL → pin 4）。",
           "info": [
             [
               "発表",
@@ -107,7 +107,7 @@
           "size": 10672,
           "sha256": "5f48b3d41f1d70f8b5022c4ec3d8a8c3eeba29862aeb64c3161bf267b2d76975",
           "src": "HidGraph_TOF_L1.src.json",
-          "srcSha256": "9b8dda39e61af624e4c7de48ee61278fad070e4b60fc1b718edb446c8a970efd"
+          "srcSha256": "6089e71d4ba50d7600477022203bcde3f147ac2e3fdd9ed152ba3fcaa2cea4d2"
         }
       ],
       "subtitle": "令和8年度 和歌山県高等学校理科研究大会",
